@@ -15,5 +15,9 @@ public record LoginUserInfo(
         String gender,
         String birth,
         List<String> roles,
-        List<String> permissions
+        List<String> permissions,
+        String avatar,
+        String remark,
+        List<String> roleCodes,
+        boolean handoverOnly
 ) {}

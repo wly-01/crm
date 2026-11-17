@@ -5,10 +5,27 @@ import java.util.List;
 
 @Mapper
 public interface LeadMapper {
+    @Update("UPDATE crm_lead SET converted_customer_id=#{customerId},converted_at=NOW() WHERE id=#{id}") void conversionLink(Long id,Long customerId);
+    @Update("UPDATE crm_lead SET contacted_at=COALESCE(contacted_at,NOW()) WHERE id=#{id}") void markContacted(Long id);
+    @Select("SELECT id,name FROM sys_employee WHERE department_id=(SELECT department_id FROM sys_employee WHERE id=#{employeeId}) AND id<>#{employeeId} AND status=1 AND employment_status=1 ORDER BY id")
+    List<Assignee> colleagues(Long employeeId);
+    @Select("SELECT id FROM crm_lead WHERE id=#{id} FOR UPDATE")
+    Long lock(Long id);
+
+    @Select("""
+        SELECT DISTINCT e.id,e.name FROM sys_employee e
+        JOIN sys_employee_role er ON er.employee_id=e.id
+        JOIN sys_role r ON r.id=er.role_id AND r.status=1
+        WHERE e.status=1 AND e.employment_status=1
+          AND r.code IN ('ROLE_SALESPERSON','ROLE_SALES','ROLE_SALES_MANAGER') ORDER BY e.id
+        """)
+    List<Assignee> assignees();
+    record Assignee(Long id,String name) {}
 
     @Select("""
         SELECT id, name, company, contact, source, status, owner_id AS ownerId,
-               owner_name AS ownerName, in_pool AS inPool,
+               owner_name AS ownerName,
+               (SELECT employee_no FROM sys_employee WHERE id=crm_lead.owner_id) AS ownerEmployeeNo, in_pool AS inPool,
                DATE_FORMAT(enter_pool_time,'%Y-%m-%d %H:%i') AS enterPoolTime,
                pool_reason AS poolReason, remark,
                DATE_FORMAT(created_at,'%Y-%m-%d %H:%i') AS createTime
@@ -18,7 +35,8 @@ public interface LeadMapper {
 
     @Select("""
         SELECT id, name, company, contact, source, status, owner_id AS ownerId,
-               owner_name AS ownerName, in_pool AS inPool,
+               owner_name AS ownerName,
+               (SELECT employee_no FROM sys_employee WHERE id=crm_lead.owner_id) AS ownerEmployeeNo, in_pool AS inPool,
                DATE_FORMAT(enter_pool_time,'%Y-%m-%d %H:%i') AS enterPoolTime,
                pool_reason AS poolReason, remark,
                DATE_FORMAT(created_at,'%Y-%m-%d %H:%i') AS createTime
@@ -28,7 +46,8 @@ public interface LeadMapper {
 
     @Select("""
         SELECT id, name, company, contact, source, status, owner_id AS ownerId,
-               owner_name AS ownerName, in_pool AS inPool,
+               owner_name AS ownerName,
+               (SELECT employee_no FROM sys_employee WHERE id=crm_lead.owner_id) AS ownerEmployeeNo, in_pool AS inPool,
                DATE_FORMAT(enter_pool_time,'%Y-%m-%d %H:%i') AS enterPoolTime,
                pool_reason AS poolReason, remark,
                DATE_FORMAT(created_at,'%Y-%m-%d %H:%i') AS createTime
@@ -37,8 +56,8 @@ public interface LeadMapper {
     Lead findById(Long id);
 
     @Insert("""
-        INSERT INTO crm_lead(name, company, contact, source, status, owner_id, owner_name, remark, in_pool)
-        VALUES(#{name}, #{company}, #{contact}, #{source}, #{status}, #{ownerId}, #{ownerName}, #{remark}, #{inPool})
+        INSERT INTO crm_lead(name, company, contact, source, status, owner_id, owner_name, remark, in_pool, enter_pool_time, pool_reason)
+        VALUES(#{name}, #{company}, #{contact}, #{source}, #{status}, #{ownerId}, #{ownerName}, #{remark}, #{inPool}, #{enterPoolTime}, #{poolReason})
         """)
     @Options(useGeneratedKeys = true, keyProperty = "id")
     void insert(Lead lead);

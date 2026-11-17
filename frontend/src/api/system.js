@@ -52,6 +52,28 @@ export function getPermissionTree() {
   return request({ url: '/permissions/tree', method: 'get' })
 }
 
+export function createPermission(data) {
+  return request({ url: '/permissions', method: 'post', data })
+}
+
+export function deletePermission(id) {
+  return request({ url: `/permissions/${id}`, method: 'delete' })
+}
+
+// ========== 菜单管理 ==========
+export function updateMenu(id, data) {
+  return request({ url: `/roles/menus/${id}`, method: 'put', data })
+}
+
+// ========== 主题配置 ==========
+export function getThemeConfig() {
+    return request({ url: '/theme', method: 'get', skipAuthRedirect: true, silent: true })
+}
+
+export function updateThemeConfig(data) {
+  return request({ url: '/theme', method: 'put', data })
+}
+
 // ========== 部门管理 ==========
 export function listDepartments(keyword) {
   return request({ url: '/departments', method: 'get', params: keyword ? { keyword } : {} })

@@ -16,22 +16,23 @@ public class AuthService {
 
     // 所有一级功能模块权限 key（与前端路由 meta.permission 对应）
     private static final List<String> ALL_PERMISSIONS = List.of(
-            "dashboard", "todo", "clue", "customer", "opportunity",
-            "order", "approval", "data", "target", "setting"
+            "dashboard", "todo", "clue", "customer", 
+            "product", "order", "approval", "data", "target", "setting"
     );
 
     public Map<String, Object> login(LoginRequest request) {
         LoginEmployee employee = mapper.findForLogin(request.employeeNo().trim());
         if (employee == null) {
-            throw new BusinessException("员工编号或密码错误");
-        }
-        if (employee.getStatus() == null || employee.getStatus() != 1) {
-            throw new BusinessException("账号已停用，请联系管理员");
+            throw new BusinessException("账号或密码错误");
         }
         if (!PasswordUtil.matches(request.password(), employee.getPasswordHash())) {
-            throw new BusinessException("员工编号或密码错误");
+            throw new BusinessException("账号或密码错误");
+        }
+        if (employee.getStatus()!=1 || Integer.valueOf(0).equals(employee.getEmploymentStatus())) {
+            throw new BusinessException("账号已停用，请联系管理员");
         }
 
+        mapper.updateLastLogin(employee.getId());
         List<String> roles = mapper.findRolesByEmployeeId(employee.getId());
         List<String> permissions = resolvePermissions(employee.getId(), roles);
 
@@ -39,7 +40,7 @@ public class AuthService {
                 employee.getId(), employee.getEmployeeNo(), employee.getName(),
                 employee.getDepartment(), employee.getPosition(), employee.getPhone(),
                 employee.getEmail(), employee.getWechat(), employee.getGender(),
-                employee.getBirth(), roles, permissions
+                employee.getBirth(), roles, permissions, employee.getAvatar(), employee.getRemark(),mapper.findRoleCodesByEmployeeId(employee.getId()),false
         );
 
         String token = jwtUtil.generate(employee.getId(), employee.getEmployeeNo(), employee.getName());
@@ -47,7 +48,7 @@ public class AuthService {
     }
 
     private List<String> resolvePermissions(Long employeeId, List<String> roles) {
-        if (roles.contains("系统管理员")) {
+        if (mapper.isSuperAdmin(employeeId)>0) {
             return new ArrayList<>(ALL_PERMISSIONS);
         }
         // 后端权限 code 是二级页面级（如 customer:list），这里取一级模块前缀
@@ -67,30 +68,34 @@ public class AuthService {
         if (loginUser == null) {
             throw new BusinessException("未登录");
         }
-        LoginEmployee employee = mapper.findForLogin(loginUser.getEmployeeNo());
+        LoginEmployee employee = mapper.findForLogin(mapper.employeeNoById(loginUser.getEmployeeId()));
         if (employee == null) {
             throw new BusinessException("用户不存在");
         }
+        if (employee.getStatus()!=1 || Integer.valueOf(0).equals(employee.getEmploymentStatus())) return handoverInfo(employee);
         List<String> roles = mapper.findRolesByEmployeeId(employee.getId());
         List<String> permissions = resolvePermissions(employee.getId(), roles);
         return new LoginUserInfo(
                 employee.getId(), employee.getEmployeeNo(), employee.getName(),
                 employee.getDepartment(), employee.getPosition(), employee.getPhone(),
                 employee.getEmail(), employee.getWechat(), employee.getGender(),
-                employee.getBirth(), roles, permissions
+                employee.getBirth(), roles, permissions, employee.getAvatar(), employee.getRemark(),mapper.findRoleCodesByEmployeeId(employee.getId()),false
         );
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public LoginUserInfo updateProfile(UpdateProfileRequest request) {
         LoginUser loginUser = LoginContext.get();
         if (loginUser == null) {
             throw new BusinessException("未登录");
         }
+        if (request.avatar()!=null) AvatarImages.validate(request.avatar());
         mapper.updateProfile(loginUser.getEmployeeId(),
                 emptyToNull(request.name()), emptyToNull(request.phone()),
                 emptyToNull(request.email()), emptyToNull(request.wechat()),
                 emptyToNull(request.gender()), emptyToNull(request.birth()),
-                emptyToNull(request.position()));
+                emptyToNull(request.remark()));
+        if (request.avatar()!=null) mapper.updateAvatar(loginUser.getEmployeeId(),request.avatar());
         return info();
     }
 
@@ -108,5 +113,8 @@ public class AuthService {
 
     private String emptyToNull(String s) {
         return s == null || s.isBlank() ? null : s.trim();
+    }
+    private LoginUserInfo handoverInfo(LoginEmployee e) {
+        return new LoginUserInfo(e.getId(),e.getEmployeeNo(),e.getName(),e.getDepartment(),e.getPosition(),e.getPhone(),e.getEmail(),e.getWechat(),e.getGender(),e.getBirth(),List.of(),List.of("clue"),e.getAvatar(),e.getRemark(),List.of(),true);
     }
 }

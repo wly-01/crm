@@ -10,6 +10,7 @@ public class Department {
     private Long parentId;
     private String name;
     private String manager;
+    private Long managerId;
     private Long memberCount;
     private String createTime;
     private String code;

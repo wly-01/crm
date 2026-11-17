@@ -12,10 +12,20 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AuthController {
     private final AuthService service;
+    private final LoginHistoryService history;
+
+    @GetMapping("/login-history")
+    public ApiResponse<?> loginHistory(@RequestParam(defaultValue="1") int page) {
+        return ApiResponse.ok(history.mine(page));
+    }
 
     @PostMapping("/login")
-    public ApiResponse<Map<String, Object>> login(@Valid @RequestBody LoginRequest request) {
-        return ApiResponse.ok(service.login(request));
+    public ApiResponse<Map<String, Object>> login(@Valid @RequestBody LoginRequest request, jakarta.servlet.http.HttpServletRequest http) {
+        Map<String,Object> result;
+        try { result=service.login(request); }
+        catch(com.crm.common.BusinessException e){ history.record(request.employeeNo(),http,"失败"); throw e; }
+        history.record(request.employeeNo(),http,"成功");
+        return ApiResponse.ok(result);
     }
 
     @GetMapping("/info")

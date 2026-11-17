@@ -1,0 +1,2 @@
+USE crm;
+ALTER TABLE crm_product ADD COLUMN stock INT UNSIGNED NULL COMMENT '库存数量，NULL表示未录入' AFTER unit;

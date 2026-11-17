@@ -21,3 +21,12 @@ logs/
 
 # 环境变量（如包含敏感信息）
 .env.local
+
+# 新账号交付清单包含初始密码，仅保留本地
+database/new-accounts-*.csv
+
+# UI 验收截图（本地产物）
+.ui-acceptance/
+
+# WorkBuddy 项目本地数据
+.workbuddy/

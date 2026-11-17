@@ -11,9 +11,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ContactService {
     private final ContactMapper mapper;
+    private final com.crm.auth.DataScope scope;
 
     public List<Contact> list(String keyword) {
-        var list = mapper.findAll();
+        var list = mapper.findAll().stream().filter(c->scope.customerVisible(c.getCustomerId())).toList();
         if (keyword == null || keyword.isBlank()) return list;
         return list.stream().filter(c ->
                 (c.getName() != null && c.getName().contains(keyword.trim()))
@@ -26,6 +27,7 @@ public class ContactService {
         if (request.name() == null || request.name().isBlank()) {
             throw new BusinessException("联系人姓名不能为空");
         }
+        scope.requireCustomer(request.customerId(),true);
         var contact = new Contact();
         contact.setCustomerId(request.customerId());
         contact.setCustomer(request.customerId() == null ? null : mapper.findCustomerName(request.customerId()));
@@ -40,7 +42,9 @@ public class ContactService {
 
     @Transactional
     public Contact update(Long id, ContactRequest request) {
-        if (mapper.exists(id) == null) throw new BusinessException("联系人不存在");
+        var old=mapper.findAll().stream().filter(c->c.getId().equals(id)).findFirst().orElseThrow(()->new BusinessException("联系人不存在"));
+        scope.requireCustomer(old.getCustomerId(),true);
+        scope.requireCustomer(request.customerId(),true);
         var contact = new Contact();
         contact.setId(id);
         contact.setCustomerId(request.customerId());
@@ -56,7 +60,8 @@ public class ContactService {
 
     @Transactional
     public void delete(Long id) {
-        if (mapper.exists(id) == null) throw new BusinessException("联系人不存在");
+        var old=mapper.findAll().stream().filter(c->c.getId().equals(id)).findFirst().orElseThrow(()->new BusinessException("联系人不存在"));
+        scope.requireCustomer(old.getCustomerId(),true);
         mapper.delete(id);
     }
 

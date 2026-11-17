@@ -16,7 +16,7 @@
 
       <h1 class="brand-title">把客户关系，做成可复利的资产。</h1>
       <p class="brand-desc">
-        从线索获取到回款结算，一条数据链路贯穿销售全流程。让团队在同一张图上协作，让每一单商机都有清晰的下一步。
+        从线索获取到回款结算，一条数据链路贯穿销售全流程。让团队在同一张图上协作，让每一单采购需求都有清晰的下一步。
       </p>
 
       <div class="features">
@@ -75,13 +75,14 @@
           ref="loginFormRef"
           :model="loginForm"
           :rules="loginRules"
+            @submit.prevent
           size="large"
           @keyup.enter="handleLogin"
         >
           <el-form-item prop="employeeNo">
             <el-input
               v-model="loginForm.employeeNo"
-              placeholder="请输入员工编号"
+              placeholder="请输入员工编号或手机号"
               :prefix-icon="User"
               clearable
             />
@@ -99,7 +100,7 @@
 
           <div class="form-options">
             <el-checkbox v-model="rememberMe">记住账号</el-checkbox>
-            <el-link type="primary" :underline="false">忘记密码？</el-link>
+            <el-link type="primary" :underline="false" @click="ElMessageBox.alert('请联系系统管理员核实员工编号及身份。管理员可在“设置 → 员工管理 → 重置密码”中设置新密码。收到新密码后，请登录并在个人信息中修改密码。系统不会通过此入口直接修改密码。','忘记密码',{confirmButtonText:'我知道了'})">忘记密码？</el-link>
           </div>
 
           <el-button
@@ -116,10 +117,7 @@
           <div class="demo-box-content">
             <span class="demo-text">测试账号（密码均为 123456）：</span>
             <div class="demo-accounts">
-              <span class="demo-account" @click="fillDemo('admin')">admin 管理员</span>
-              <span class="demo-account" @click="fillDemo('1001')">1001 销售经理</span>
-              <span class="demo-account" @click="fillDemo('1003')">1003 销售专员</span>
-              <span class="demo-account" @click="fillDemo('1005')">1005 财务专员</span>
+              <button v-for="account in LOGIN_SHORTCUTS" :key="account.employeeNo" type="button" class="demo-account" @click="fillDemo(account.employeeNo)">{{ account.employeeNo }} {{ account.label }}</button>
             </div>
           </div>
         </div>
@@ -135,9 +133,10 @@
 <script setup>
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { User, Lock, Connection, DataAnalysis, OfficeBuilding } from '@element-plus/icons-vue'
 import { useUserStore } from '@/store/user'
+import { LOGIN_SHORTCUTS } from '@/config/login-shortcuts'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -152,7 +151,7 @@ const loginForm = reactive({
 })
 
 const loginRules = {
-  employeeNo: [{ required: true, message: '请输入员工编号', trigger: 'blur' }],
+  employeeNo: [{ required: true, message: '请输入员工编号或手机号', trigger: 'blur' }],
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' },
     { min: 6, max: 20, message: '密码长度为 6 - 20 位', trigger: 'blur' }
@@ -195,10 +194,11 @@ const handleLogin = () => {
 
 /* 左侧品牌区 */
 .brand-panel {
-  flex: 1;
+  flex: 1 1 56%;
+  min-width: 0;
   background: linear-gradient(160deg, #0d1b2a 0%, #12263f 55%, #16437a 100%);
   color: #fff;
-  padding: 40px 56px;
+  padding: 40px clamp(32px, 5vw, 96px);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -262,7 +262,7 @@ const handleLogin = () => {
   font-size: 34px;
   line-height: 1.4;
   font-weight: 700;
-  max-width: 440px;
+  max-width: 600px;
 }
 
 .brand-desc {
@@ -270,7 +270,7 @@ const handleLogin = () => {
   font-size: 15px;
   line-height: 1.7;
   color: #9fb6d0;
-  max-width: 480px;
+  max-width: 600px;
 }
 
 .features {
@@ -310,7 +310,7 @@ const handleLogin = () => {
   border-radius: 12px;
   padding: 20px;
   position: relative;
-  max-width: 420px;
+  max-width: 560px;
 }
 
 .brand-card-head {
@@ -377,17 +377,18 @@ const handleLogin = () => {
 
 /* 右侧表单区 */
 .form-panel {
-  width: 480px;
+  flex: 1 1 44%;
+  min-width: 400px;
   background: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 40px;
+  padding: 40px clamp(28px, 4vw, 72px);
 }
 
 .form-wrap {
   width: 100%;
-  max-width: 340px;
+  max-width: 440px;
 }
 
 .form-title {
@@ -471,6 +472,7 @@ const handleLogin = () => {
   }
   .form-panel {
     width: 100%;
+    min-width: 0;
   }
 }
 </style>

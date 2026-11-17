@@ -6,9 +6,9 @@
         <el-button type="primary" :icon="Refresh" @click="load">刷新</el-button>
       </div>
 
-      <el-alert title="公海客户为无人跟进或释放的客户资源，员工可自助领取并跟进。" type="info" :closable="false" show-icon class="tip" />
+      <el-alert title="公海客户为无人跟进或释放的客户资源，仅有公海访问权限的岗位可查看和领取。" type="info" :closable="false" show-icon class="tip" />
 
-      <el-table :data="sea" stripe v-loading="loading">
+      <el-table :data="pagedRows" stripe v-loading="loading">
         <el-table-column prop="name" label="客户名称" min-width="180" />
         <el-table-column prop="industry" label="行业" width="130" />
         <el-table-column prop="level" label="等级" width="90">
@@ -25,13 +25,15 @@
         </el-table-column>
       </el-table>
 
-      <el-pagination class="pager" background layout="total, prev, pager, next" :total="total" :page-size="10" />
+      <el-pagination v-model:current-page="currentPage" class="pager" background layout="total, prev, pager, next" :total="total" :page-size="10" />
     </el-card>
   </div>
 </template>
 
 <script setup>
+import { useListPage } from '@/utils/use-list-page'
 import { ref, onMounted } from 'vue'
+import {getUser} from '@/utils/auth'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Refresh } from '@element-plus/icons-vue'
 import { listCustomerPool, claimCustomer } from '@/api/business'
@@ -42,6 +44,7 @@ const loading = ref(false)
 const total = ref(0)
 
 const load = async () => {
+  if(!getUser()?.roleCodes?.some(r=>['ROLE_ADMIN','ROLE_SALES_DIRECTOR','ROLE_SALES_MANAGER','ROLE_SALESPERSON','ROLE_SALES','ROLE_OPERATOR'].includes(r))){sea.value=[];total.value=0;return}
   loading.value = true
   try {
     const res = await listCustomerPool(keyword.value)
@@ -63,6 +66,7 @@ const claim = async (row) => {
 const levelType = (l) => ({ A: 'danger', B: 'warning', C: 'info' }[l] || 'info')
 
 onMounted(load)
+const { currentPage, pagedRows } = useListPage(sea, [keyword])
 </script>
 
 <style scoped>

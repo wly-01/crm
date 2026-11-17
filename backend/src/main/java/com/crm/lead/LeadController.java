@@ -13,13 +13,44 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class LeadController {
     private final LeadService service;
+    public record BatchRequest(@jakarta.validation.constraints.NotEmpty List<@jakarta.validation.constraints.NotNull Long> leadIds,
+            @jakarta.validation.constraints.NotNull Long employeeId) {}
+    public record ClaimBatchRequest(@jakarta.validation.constraints.NotEmpty List<@jakarta.validation.constraints.NotNull Long> leadIds) {}
+    @PostMapping("/pool/claim")
+    public ApiResponse<Void> claimBatch(@Valid @RequestBody ClaimBatchRequest request) {
+        service.batchClaim(request.leadIds());return ApiResponse.ok(null);
+    }
+    @GetMapping("/handover-targets")
+    public ApiResponse<List<LeadMapper.Assignee>> handoverTargets() {return ApiResponse.ok(service.handoverTargets());}
+    @PostMapping("/handover")
+    public ApiResponse<Void> handover(@Valid @RequestBody BatchRequest request) {
+        service.batchAssign(request.leadIds(),request.employeeId(),false);return ApiResponse.ok(null);
+    }
+    @PostMapping("/pool/assign")
+    public ApiResponse<Void> assignPool(@Valid @RequestBody BatchRequest request) {
+        service.batchAssign(request.leadIds(),request.employeeId(),true);return ApiResponse.ok(null);
+    }
+    @GetMapping("/assignees")
+    public ApiResponse<List<LeadMapper.Assignee>> assignees() {
+        return ApiResponse.ok(service.assignees());
+    }
+    @PostMapping("/{id}/convert")
+    public ApiResponse<com.crm.customer.Customer> convert(@PathVariable Long id) {
+        return ApiResponse.ok(service.convert(id));
+    }
+    public record AssignRequest(@jakarta.validation.constraints.NotNull Long employeeId) {}
+    @PostMapping("/{id}/assign")
+    public ApiResponse<Lead> assign(@PathVariable Long id, @Valid @RequestBody AssignRequest request) {
+        return ApiResponse.ok(service.assign(id,request.employeeId()));
+    }
 
     @GetMapping
     public ApiResponse<List<Lead>> list(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String source,
-            @RequestParam(required = false) String status) {
-        return ApiResponse.ok(service.list(keyword, source, status));
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String owner) {
+        return ApiResponse.ok(service.list(keyword, source, status, owner));
     }
 
     @GetMapping("/pool")

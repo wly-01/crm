@@ -4,6 +4,8 @@ import lombok.Data;
 
 @Data
 public class LoginEmployee {
+    private String avatar;
+    private String remark;
     private Long id;
     private String employeeNo;
     private String username;

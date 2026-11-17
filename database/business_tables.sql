@@ -1,4 +1,4 @@
--- 业务模块建表脚本：线索、客户、商机、订单、审批
+-- 业务模块建表脚本：线索、客户、订单、审批
 -- 执行前需已创建 sys_department / sys_employee（用于外键）
 USE crm;
 
@@ -77,33 +77,15 @@ CREATE TABLE IF NOT EXISTS crm_follow (
   KEY idx_follow_customer (customer_id)
 ) ENGINE=InnoDB COMMENT='跟进记录';
 
--- ============ 商机 ============
-CREATE TABLE IF NOT EXISTS crm_opportunity (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  name VARCHAR(200) NOT NULL COMMENT '商机名称',
-  customer_id BIGINT UNSIGNED NULL,
-  customer_name VARCHAR(200) NULL,
-  stage VARCHAR(20) NOT NULL DEFAULT '初步接洽' COMMENT '初步接洽/需求确认/方案报价/商务谈判/赢单/输单',
-  amount DECIMAL(15,2) NOT NULL DEFAULT 0 COMMENT '预计金额(万元)',
-  probability INT NULL COMMENT '赢单率',
-  owner_id BIGINT UNSIGNED NULL,
-  owner_name VARCHAR(100) NULL,
-  expect_time VARCHAR(20) NULL COMMENT '预计成交月份',
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  KEY idx_opp_stage (stage),
-  KEY idx_opp_owner (owner_id)
-) ENGINE=InnoDB COMMENT='商机';
-
 -- ============ 产品 ============
 CREATE TABLE IF NOT EXISTS crm_product (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   name VARCHAR(200) NOT NULL,
-  category VARCHAR(50) NULL COMMENT '软件产品/硬件产品/服务',
+  category VARCHAR(100) NULL COMMENT '产品分类名称',
   code VARCHAR(64) NULL,
   price DECIMAL(15,2) NOT NULL DEFAULT 0,
-  unit VARCHAR(20) NULL,
+  unit VARCHAR(50) NULL,
+  stock INT UNSIGNED NULL COMMENT '库存数量，NULL表示未录入',
   status VARCHAR(20) NOT NULL DEFAULT '在售' COMMENT '在售/下架',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

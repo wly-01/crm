@@ -15,7 +15,10 @@
       >
         <el-table-column prop="name" label="部门名称" min-width="220" />
         <el-table-column prop="manager" label="负责人" width="140">
-          <template #default="{ row }">{{ row.manager || '-' }}</template>
+          <template #default="{ row }">
+            <el-link v-if="row.manager" type="primary" @click="showManager(row)">{{ row.manager }}</el-link>
+            <span v-else>-</span>
+          </template>
         </el-table-column>
         <el-table-column prop="memberCount" label="成员数" width="100" />
         <el-table-column prop="createTime" label="创建时间" width="160" />
@@ -46,13 +49,24 @@
           />
         </el-form-item>
         <el-form-item label="负责人">
-          <el-input v-model="form.manager" placeholder="请输入负责人姓名" />
+          <el-select v-model="form.managerId" filterable clearable placeholder="选择负责员工">
+            <el-option v-for="e in employees" :key="e.id" :label="`${e.name}（${e.employeeNo}）`" :value="e.id" />
+          </el-select>
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">返回</el-button>
         <el-button type="primary" :loading="submitting" @click="submitForm">提交</el-button>
       </template>
+    </el-dialog>
+    <el-dialog v-model="managerVisible" title="负责人基本信息" width="460px">
+      <el-descriptions v-if="managerInfo" :column="1" border>
+        <el-descriptions-item label="姓名">{{ managerInfo.name }}</el-descriptions-item>
+        <el-descriptions-item label="员工编码">{{ managerInfo.employeeNo }}</el-descriptions-item>
+        <el-descriptions-item label="职务">{{ managerInfo.position || '未填写' }}</el-descriptions-item>
+        <el-descriptions-item label="手机号">{{ managerInfo.phone || '未填写' }}</el-descriptions-item>
+        <el-descriptions-item label="邮箱">{{ managerInfo.email || '未填写' }}</el-descriptions-item>
+      </el-descriptions>
     </el-dialog>
   </div>
 </template>
@@ -61,6 +75,16 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Plus } from '@element-plus/icons-vue'
+import request from '@/utils/request'
+const employees=ref([])
+const managerVisible=ref(false)
+const managerInfo=ref(null)
+async function showManager(row) {
+  if (!row.managerId) return ElMessage.info('该负责人尚未关联员工，请编辑部门后选择负责人')
+  const res=await request.get(`/departments/${row.id}/manager`)
+  managerInfo.value=res.data
+  managerVisible.value=true
+}
 import {
   listDepartments, createDepartment, updateDepartment, deleteDepartment
 } from '@/api/system'
@@ -72,7 +96,7 @@ const loading = ref(false)
 const submitting = ref(false)
 const departments = ref([])
 
-const form = reactive({ id: null, name: '', parentId: null, manager: '' })
+const form = reactive({ id: null, name: '', parentId: null, manager: '', managerId:null })
 
 // 上级部门选择：加一个"无"顶级选项
 const parentOptions = computed(() => [
@@ -95,6 +119,7 @@ const openDialog = (row) => {
   form.id = null
   form.name = ''
   form.manager = ''
+  form.managerId=null
   form.parentId = row ? row.id : 0
   dialogVisible.value = true
 }
@@ -104,7 +129,8 @@ const openEdit = (row) => {
   form.id = row.id
   form.name = row.name
   form.manager = row.manager || ''
-  form.parentId = 0
+  form.managerId=row.managerId ?? null
+  form.parentId = row.parentId ?? 0
   dialogVisible.value = true
 }
 
@@ -116,7 +142,8 @@ const submitForm = async () => {
   const payload = {
     parentId: form.parentId && form.parentId !== 0 ? form.parentId : null,
     name: form.name,
-    manager: form.manager || null
+    manager: form.managerId ? employees.value.find(e=>e.id===form.managerId)?.name : null,
+    managerId: form.managerId ?? null
   }
   submitting.value = true
   try {
@@ -145,7 +172,11 @@ const handleDelete = async (row) => {
   await loadData()
 }
 
-onMounted(loadData)
+onMounted(async () => {
+  await loadData()
+  const res=await request.get('/employees')
+  employees.value=res.data
+})
 </script>
 
 <style scoped>

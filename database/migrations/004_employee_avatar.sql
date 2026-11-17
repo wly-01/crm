@@ -1,0 +1,2 @@
+USE crm;
+ALTER TABLE sys_employee ADD COLUMN avatar MEDIUMTEXT NULL COMMENT '缩放后的PNG头像data URI';

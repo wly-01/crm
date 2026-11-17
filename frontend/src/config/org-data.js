@@ -40,17 +40,17 @@ export const ROLES = [
   {
     id: 1, name: '系统管理员', code: 'ROLE_ADMIN', memberCount: 2,
     desc: '拥有系统全部权限', status: '启用', createTime: '2026-01-01',
-    permissions: ['dashboard', 'todo', 'clue', 'customer', 'opportunity', 'order', 'approval', 'data', 'target', 'setting']
+    permissions: ['dashboard', 'todo', 'clue', 'customer', 'order', 'approval', 'data', 'target', 'setting']
   },
   {
     id: 2, name: '销售经理', code: 'ROLE_SALES_MANAGER', memberCount: 6,
     desc: '管理销售团队，查看部门数据', status: '启用', createTime: '2026-01-01',
-    permissions: ['dashboard', 'todo', 'clue', 'customer', 'opportunity', 'order', 'data', 'target']
+    permissions: ['dashboard', 'todo', 'clue', 'customer', 'order', 'data', 'target']
   },
   {
     id: 3, name: '销售专员', code: 'ROLE_SALES', memberCount: 32,
-    desc: '负责客户跟进与商机转化', status: '启用', createTime: '2026-01-01',
-    permissions: ['dashboard', 'todo', 'clue', 'customer', 'opportunity', 'target']
+    desc: '负责客户跟进与客户成交', status: '启用', createTime: '2026-01-01',
+    permissions: ['dashboard', 'todo', 'clue', 'customer', 'target']
   },
   {
     id: 4, name: '市场专员', code: 'ROLE_MARKETING', memberCount: 5,
@@ -131,12 +131,6 @@ export const PERMISSION_TREE = [
     ]
   },
   {
-    id: 'opportunity', name: '商机', children: [
-      { id: 'opportunity:list', name: '商机管理' },
-      { id: 'opportunity:stage', name: '销售阶段' }
-    ]
-  },
-  {
     id: 'order', name: '订单', children: [
       { id: 'order:product', name: '产品管理' },
       { id: 'order:contract', name: '合同管理' },
@@ -154,7 +148,7 @@ export const PERMISSION_TREE = [
       { id: 'data:customer', name: '客户分析' },
       { id: 'data:funnel', name: '销售漏斗分析' },
       { id: 'data:follow', name: '客户跟进分析' },
-      { id: 'data:payment', name: '合同回款分析' }
+      { id: 'data:payment', name: '销售与回款分析' }
     ]
   },
   {

@@ -1,0 +1,2 @@
+USE crm;
+ALTER TABLE crm_product MODIFY category VARCHAR(100) NULL, MODIFY unit VARCHAR(50) NULL;

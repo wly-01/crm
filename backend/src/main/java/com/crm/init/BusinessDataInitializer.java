@@ -11,10 +11,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * 初始化业务模块演示数据：线索、客户、商机、产品、合同、回款、审批、联系人、跟进。
- * 仅当对应表为空时执行，避免重复插入。数据与前端原有演示数据保持一致。
+ * 初始化业务模块演示数据：线索、客户、产品、合同、回款、审批、联系人、跟进。
+ * 仅在显式开启 crm.demo-data.enabled 且对应表为空时插入演示数据。
  */
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="crm.demo-data.enabled",havingValue="true")
 @RequiredArgsConstructor
 @Order(2)
 public class BusinessDataInitializer implements ApplicationRunner {
@@ -26,7 +27,6 @@ public class BusinessDataInitializer implements ApplicationRunner {
         initLeads();
         initCustomers();
         initContactsAndFollows();
-        initOpportunities();
         initProducts();
         initContracts();
         initPayments();
@@ -46,9 +46,9 @@ public class BusinessDataInitializer implements ApplicationRunner {
         insertLead("成都睿联网络", "睿联网络科技", "13734563456", "广告投放", "已转化", "林致远");
         insertLead("上海明辉贸易", "明辉贸易有限公司", "13978907890", "官网咨询", "新线索", "王芳");
         // 线索池
-        insertPoolLead("南京华创电子", "华创电子股份", "13843214321", "展会", "无人跟进超期");
-        insertPoolLead("武汉天成生物", "天成生物科技", "13687658765", "广告投放", "销售离职释放");
-        insertPoolLead("西安云途物流", "云途物流集团", "13521092109", "官网咨询", "无人跟进超期");
+        insertPoolLead("南京山居民宿管理有限公司", "莫干山竹隐民宿有限公司", "13843214321", "展会", "无人跟进超期");
+        insertPoolLead("武汉湖畔民宿运营有限公司", "厦门海屿民宿管理有限公司", "13687658765", "广告投放", "销售离职释放");
+        insertPoolLead("西安长安里民宿管理有限公司", "云途物流集团", "13521092109", "官网咨询", "无人跟进超期");
     }
 
     private void insertLead(String name, String company, String contact, String source, String status, String owner) {
@@ -67,15 +67,15 @@ public class BusinessDataInitializer implements ApplicationRunner {
 
     private void initCustomers() {
         if (!empty("crm_customer")) return;
-        insertCustomer("恒瑞医疗集团", "医疗器械", "A", "陈经理", "13900000001", "林致远");
-        insertCustomer("远洋物流股份", "物流运输", "A", "刘总", "13800000002", "王芳");
-        insertCustomer("博雅教育科技", "教育服务", "B", "周老师", "13700000003", "赵强");
-        insertCustomer("华创电子股份", "电子制造", "B", "吴经理", "13600000004", "林致远");
-        insertCustomer("天成生物科技", "生物医药", "C", "郑总", "13500000005", "王芳");
+        insertCustomer("杭州栖山民宿管理有限公司", "民宿运营", "A", "陈经理", "13900000001", "林致远");
+        insertCustomer("大理云舍民宿运营有限公司", "民宿运营", "A", "刘总", "13800000002", "王芳");
+        insertCustomer("丽江拾光民宿管理有限公司", "民宿运营", "B", "周老师", "13700000003", "赵强");
+        insertCustomer("莫干山竹隐民宿有限公司", "民宿运营", "B", "吴经理", "13600000004", "林致远");
+        insertCustomer("厦门海屿民宿管理有限公司", "民宿运营", "C", "郑总", "13500000005", "王芳");
         // 公海客户
-        insertPoolCustomer("南京华创电子", "电子制造", "B", "跟进超期释放");
-        insertPoolCustomer("武汉天成生物", "生物医药", "C", "销售离职释放");
-        insertPoolCustomer("西安云途物流", "物流运输", "B", "跟进超期释放");
+        insertPoolCustomer("南京山居民宿管理有限公司", "民宿运营", "B", "跟进超期释放");
+        insertPoolCustomer("武汉湖畔民宿运营有限公司", "民宿运营", "C", "销售离职释放");
+        insertPoolCustomer("西安长安里民宿管理有限公司", "民宿运营", "B", "跟进超期释放");
     }
 
     private void insertCustomer(String name, String industry, String level, String contact, String phone, String owner) {
@@ -93,17 +93,17 @@ public class BusinessDataInitializer implements ApplicationRunner {
     }
 
     private void initContactsAndFollows() {
-        if (!empty("crm_contact")) {
-            insertContact("恒瑞医疗集团", "陈经理", "采购总监", "13900000001", "chen@hengrui.com", 1);
-            insertContact("远洋物流股份", "刘总", "总经理", "13800000002", "liu@yuanyang.com", 1);
-            insertContact("博雅教育科技", "周老师", "项目负责人", "13700000003", "zhou@boya.com", 0);
-            insertContact("华创电子股份", "吴经理", "技术总监", "13600000004", "wu@huachuang.com", 1);
+        if (empty("crm_contact")) {
+            insertContact("杭州栖山民宿管理有限公司", "陈经理", "采购总监", "13900000001", "chen@hengrui.com", 1);
+            insertContact("大理云舍民宿运营有限公司", "刘总", "总经理", "13800000002", "liu@yuanyang.com", 1);
+            insertContact("丽江拾光民宿管理有限公司", "周老师", "项目负责人", "13700000003", "zhou@boya.com", 0);
+            insertContact("莫干山竹隐民宿有限公司", "吴经理", "技术总监", "13600000004", "wu@huachuang.com", 1);
         }
-        if (!empty("crm_follow")) {
-            insertFollow("恒瑞医疗集团", "电话沟通", "林致远", "与陈经理沟通合同条款，对方对付款周期有异议，约定本周四进一步确认。");
-            insertFollow("远洋物流股份", "上门拜访", "王芳", "汇报二期方案，客户整体满意，需补充成本明细后推进报价。");
-            insertFollow("博雅教育科技", "线上会议", "赵强", "确认项目范围与预算，客户希望分期付款，进入合同草拟阶段。");
-            insertFollow("华创电子股份", "微信沟通", "林致远", "发送产品资料与报价单，客户表示内部评估后回复。");
+        if (empty("crm_follow")) {
+            insertFollow("杭州栖山民宿管理有限公司", "电话沟通", "林致远", "与陈经理沟通合同条款，对方对付款周期有异议，约定本周四进一步确认。");
+            insertFollow("大理云舍民宿运营有限公司", "上门拜访", "王芳", "汇报二期方案，客户整体满意，需补充成本明细后推进报价。");
+            insertFollow("丽江拾光民宿管理有限公司", "线上会议", "赵强", "确认项目范围与预算，客户希望分期付款，进入合同草拟阶段。");
+            insertFollow("莫干山竹隐民宿有限公司", "微信沟通", "林致远", "发送产品资料与报价单，客户表示内部评估后回复。");
         }
     }
 
@@ -123,30 +123,13 @@ public class BusinessDataInitializer implements ApplicationRunner {
             """, customerId, customerName, method, content, owner);
     }
 
-    private void initOpportunities() {
-        if (!empty("crm_opportunity")) return;
-        insertOpportunity("恒瑞医疗设备采购", "恒瑞医疗集团", "商务谈判", "180", 60, "林致远", "2026-12");
-        insertOpportunity("远洋物流二期项目", "远洋物流股份", "方案报价", "220", 50, "王芳", "2026-12");
-        insertOpportunity("博雅教育平台建设", "博雅教育科技", "需求确认", "95", 40, "赵强", "2027-01");
-        insertOpportunity("华创电子产线改造", "华创电子股份", "初步接洽", "150", 20, "林致远", "2027-02");
-        insertOpportunity("天成生物实验室系统", "天成生物科技", "赢单", "130", 100, "王芳", "2026-11");
-    }
-
-    private void insertOpportunity(String name, String customer, String stage, String amount, int probability, String owner, String expectTime) {
-        Long customerId = findCustomerId(customer);
-        jdbc.update("""
-            INSERT INTO crm_opportunity(name, customer_id, customer_name, stage, amount, probability, owner_name, expect_time)
-            VALUES(?, ?, ?, ?, ?, ?, ?, ?)
-            """, name, customerId, customer, stage, new java.math.BigDecimal(amount), probability, owner, expectTime);
-    }
-
     private void initProducts() {
         if (!empty("crm_product")) return;
-        insertProduct("CRM 企业版", "软件产品", "SW-CRM-001", "98000", "套", "在售");
-        insertProduct("CRM 专业版", "软件产品", "SW-CRM-002", "58000", "套", "在售");
-        insertProduct("数据采集终端", "硬件产品", "HW-TER-001", "3200", "台", "在售");
-        insertProduct("实施部署服务", "服务", "SV-IMP-001", "15000", "人天", "在售");
-        insertProduct("售后维保服务", "服务", "SV-MNT-001", "9800", "年", "在售");
+        insertProduct("一次性防滑拖鞋", "一次性拖鞋", "MS-TX-001", "1.80", "双", "在售");
+        insertProduct("一次性软毛牙刷套装", "一次性牙刷", "MS-YS-001", "1.20", "套", "在售");
+        insertProduct("一次性洗漱用品套装", "洗漱用品", "MS-XS-001", "3.50", "套", "在售");
+        insertProduct("纯棉床单四件套", "床上用品", "MS-CP-001", "168.00", "套", "在售");
+        insertProduct("可机洗防螨枕芯", "床上用品", "MS-ZX-001", "39.00", "只", "在售");
     }
 
     private void insertProduct(String name, String category, String code, String price, String unit, String status) {
@@ -158,10 +141,10 @@ public class BusinessDataInitializer implements ApplicationRunner {
 
     private void initContracts() {
         if (!empty("crm_contract")) return;
-        insertContract("HT-2026-0088", "天成生物科技", "130", "执行中", "2026-11-02", "王芳");
-        insertContract("HT-2026-0076", "博雅教育科技", "95", "待签署", null, "赵强");
-        insertContract("HT-2026-0065", "远洋物流股份", "220", "执行中", "2026-10-18", "王芳");
-        insertContract("HT-2026-0052", "恒瑞医疗集团", "180", "已完成", "2026-09-30", "林致远");
+        insertContract("HT-2026-0088", "厦门海屿民宿管理有限公司", "130", "执行中", "2026-11-02", "王芳");
+        insertContract("HT-2026-0076", "丽江拾光民宿管理有限公司", "95", "待签署", null, "赵强");
+        insertContract("HT-2026-0065", "大理云舍民宿运营有限公司", "220", "执行中", "2026-10-18", "王芳");
+        insertContract("HT-2026-0052", "杭州栖山民宿管理有限公司", "180", "已完成", "2026-09-30", "林致远");
     }
 
     private void insertContract(String no, String customer, String amount, String status, String signDate, String owner) {
@@ -174,10 +157,10 @@ public class BusinessDataInitializer implements ApplicationRunner {
 
     private void initPayments() {
         if (!empty("crm_payment")) return;
-        insertPayment("HT-2026-0052", "恒瑞医疗集团", "180", "180", "已回款", "2026-11-30");
-        insertPayment("HT-2026-0065", "远洋物流股份", "220", "110", "部分回款", "2026-12-15");
-        insertPayment("HT-2026-0076", "博雅教育科技", "95", "0", "待回款", "2027-01-10");
-        insertPayment("HT-2026-0048", "华创电子股份", "150", "90", "已逾期", "2026-10-20");
+        insertPayment("HT-2026-0052", "杭州栖山民宿管理有限公司", "180", "180", "已回款", "2026-11-30");
+        insertPayment("HT-2026-0065", "大理云舍民宿运营有限公司", "220", "110", "部分回款", "2026-12-15");
+        insertPayment("HT-2026-0076", "丽江拾光民宿管理有限公司", "95", "0", "待回款", "2027-01-10");
+        insertPayment("HT-2026-0048", "莫干山竹隐民宿有限公司", "150", "90", "已逾期", "2026-10-20");
     }
 
     private void insertPayment(String contractNo, String customer, String total, String received, String status, String dueDate) {

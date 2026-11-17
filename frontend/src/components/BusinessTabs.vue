@@ -1,0 +1,2 @@
+<template><div class="business-tabs" role="tablist"><button v-for="item in items" :key="item.value" type="button" role="tab" :aria-selected="modelValue===item.value" :class="{active:modelValue===item.value}" @click="$emit('update:modelValue',item.value)">{{item.label}}<span>{{item.count}}</span></button></div></template>
+<script setup>defineProps({modelValue:String,items:Array});defineEmits(['update:modelValue'])</script>

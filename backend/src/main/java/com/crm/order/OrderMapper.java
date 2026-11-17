@@ -5,6 +5,14 @@ import java.util.List;
 
 @Mapper
 public interface OrderMapper {
+    @Select("SELECT id,name,code,sort_order AS sortOrder,status,remark,parent_code AS parentCode,attributes FROM crm_product_category ORDER BY sort_order,id FOR UPDATE")
+    List<ProductCategory> lockCategories();
+    @Select("SELECT id,name,code,sort_order AS sortOrder,status,remark FROM crm_product_unit ORDER BY sort_order,id FOR UPDATE")
+    List<ProductUnit> lockUnits();
+    @Update("UPDATE crm_product SET category=#{newName} WHERE category=#{oldName}")
+    void renameCategory(String oldName,String newName);
+    @Update("UPDATE crm_product SET unit=#{newName} WHERE unit=#{oldName}")
+    void renameUnit(String oldName,String newName);
 
     // ============ 产品 ============
     @Select("SELECT * FROM crm_product ORDER BY id DESC")
@@ -14,21 +22,78 @@ public interface OrderMapper {
     Product findProductById(Long id);
 
     @Insert("""
-        INSERT INTO crm_product(name, category, code, price, unit, status)
-        VALUES(#{name}, #{category}, #{code}, #{price}, #{unit}, #{status})
+        INSERT INTO crm_product(name, category, code, price, unit, status, stock,spec,brand,material,color,source,sort_order,remark,attributes,packings)
+        VALUES(#{name}, #{category}, #{code}, #{price}, #{unit}, #{status}, #{stock},#{spec},#{brand},#{material},#{color},#{source},#{sortOrder},#{remark},#{attributes},#{packings})
         """)
     @Options(useGeneratedKeys = true, keyProperty = "id")
     void insertProduct(Product p);
 
     @Update("""
         UPDATE crm_product SET name=#{name}, category=#{category}, code=#{code},
-            price=#{price}, unit=#{unit}, status=#{status}
+            price=#{price}, unit=#{unit}, status=#{status}, spec=COALESCE(#{spec},spec),brand=COALESCE(#{brand},brand),material=COALESCE(#{material},material),color=COALESCE(#{color},color),source=COALESCE(#{source},source),sort_order=COALESCE(#{sortOrder},sort_order),remark=COALESCE(#{remark},remark),attributes=COALESCE(#{attributes},attributes),packings=COALESCE(#{packings},packings)
         WHERE id=#{id}
         """)
     void updateProduct(Product p);
 
+    @Select("SELECT (SELECT COUNT(*) FROM crm_order_item WHERE product_id=#{id})+(SELECT COUNT(*) FROM crm_bundle WHERE JSON_CONTAINS(items,JSON_OBJECT('productId',#{id})))+(SELECT COUNT(*) FROM crm_repurchase_plan WHERE product_id=#{id})")
+    int productOrderReferences(Long id);
+
     @Delete("DELETE FROM crm_product WHERE id=#{id}")
     void deleteProduct(Long id);
+
+    // ============ 产品分类 ============
+    @Select("SELECT id, name, code, sort_order AS sortOrder, status, remark,parent_code AS parentCode,attributes FROM crm_product_category ORDER BY sort_order ASC, id ASC")
+    List<ProductCategory> findAllCategories();
+
+    @Select("SELECT id, name, code, sort_order AS sortOrder, status, remark,parent_code AS parentCode,attributes FROM crm_product_category WHERE id = #{id}")
+    ProductCategory findCategoryById(Long id);
+
+    @Insert("""
+        INSERT INTO crm_product_category(name, code, sort_order, status, remark,parent_code,attributes)
+        VALUES(#{name}, #{code}, #{sortOrder}, #{status}, #{remark},#{parentCode},#{attributes})
+        """)
+    @Options(useGeneratedKeys = true, keyProperty = "id")
+    void insertCategory(ProductCategory c);
+
+    @Update("""
+        UPDATE crm_product_category SET name=#{name}, code=#{code}, sort_order=#{sortOrder},
+            status=#{status}, remark=#{remark},parent_code=#{parentCode},attributes=#{attributes}
+        WHERE id=#{id}
+        """)
+    void updateCategory(ProductCategory c);
+
+    @Delete("DELETE FROM crm_product_category WHERE id=#{id}")
+    void deleteCategory(Long id);
+
+    @Select("SELECT COUNT(*) FROM crm_product WHERE category = #{name}")
+    int countProductByCategory(String name);
+
+    // ============ 产品单位 ============
+    @Select("SELECT id, name, code, sort_order AS sortOrder, status, remark FROM crm_product_unit ORDER BY sort_order ASC, id ASC")
+    List<ProductUnit> findAllUnits();
+
+    @Select("SELECT id, name, code, sort_order AS sortOrder, status, remark FROM crm_product_unit WHERE id = #{id}")
+    ProductUnit findUnitById(Long id);
+
+    @Insert("""
+        INSERT INTO crm_product_unit(name, code, sort_order, status, remark)
+        VALUES(#{name}, #{code}, #{sortOrder}, #{status}, #{remark})
+        """)
+    @Options(useGeneratedKeys = true, keyProperty = "id")
+    void insertUnit(ProductUnit u);
+
+    @Update("""
+        UPDATE crm_product_unit SET name=#{name}, code=#{code}, sort_order=#{sortOrder},
+            status=#{status}, remark=#{remark}
+        WHERE id=#{id}
+        """)
+    void updateUnit(ProductUnit u);
+
+    @Delete("DELETE FROM crm_product_unit WHERE id=#{id}")
+    void deleteUnit(Long id);
+
+    @Select("SELECT COUNT(*) FROM crm_product WHERE unit = #{name}")
+    int countProductByUnit(String name);
 
     // ============ 合同 ============
     @Select("""
@@ -68,6 +133,7 @@ public interface OrderMapper {
     @Select("""
         SELECT id, contract_no AS contractNo, customer_name AS customer,
                total, received, status, due_date AS dueDate,
+               (SELECT r.order_id FROM crm_order_receipt r WHERE r.active_legacy_id=crm_payment.id LIMIT 1) AS linkedOrderId,
                DATE_FORMAT(created_at,'%Y-%m-%d') AS createTime
         FROM crm_payment ORDER BY id DESC
         """)
@@ -76,6 +142,7 @@ public interface OrderMapper {
     @Select("""
         SELECT id, contract_no AS contractNo, customer_name AS customer,
                total, received, status, due_date AS dueDate,
+               (SELECT r.order_id FROM crm_order_receipt r WHERE r.active_legacy_id=crm_payment.id LIMIT 1) AS linkedOrderId,
                DATE_FORMAT(created_at,'%Y-%m-%d') AS createTime
         FROM crm_payment WHERE id = #{id}
         """)

@@ -3,8 +3,8 @@
     <!-- 欢迎区 -->
     <div class="welcome-row">
       <div>
-        <h2 class="welcome-title">晚上好，{{ userName }}</h2>
-        <p class="welcome-sub">{{ todayText }} · 今天有 4 项日程待处理</p>
+        <h2 class="welcome-title">{{ greeting }}，{{ userName }}</h2>
+        <p class="welcome-sub">{{ todayText }} {{ timeText }} · 北京时间（{{ timeSource }}）</p>
       </div>
       <div class="welcome-actions">
         <el-select v-model="month" style="width: 120px">
@@ -21,13 +21,7 @@
       <div v-for="kpi in kpis" :key="kpi.label" class="kpi-card">
         <div class="kpi-label">{{ kpi.label }}</div>
         <div class="kpi-value">{{ kpi.value }}</div>
-        <div class="kpi-trend" :class="kpi.up ? 'up' : 'down'">
-          <el-icon>
-            <Top v-if="kpi.up" />
-            <Bottom v-else />
-          </el-icon>
-          {{ kpi.rate }} 较上月
-        </div>
+        <div class="kpi-trend">{{kpi.note}}</div>
       </div>
     </div>
 
@@ -38,25 +32,25 @@
         <template #header>
           <div class="card-head">
             <span>待办事项</span>
-            <span class="card-head-sub">共 34 项待处理</span>
+            <span class="card-head-sub">{{todoStore.data?'共 '+todoStore.data.total+' 项待处理':'正在读取待办'}}</span>
           </div>
         </template>
         <div
           v-for="(todo, i) in todos"
-          :key="todo.title"
+          :key="todo.key"
           class="todo-item"
-          :class="{ active: i === 1 }"
+          :class="{ active: todo.overdue }" @click="router.push({path:todo.path,query:todo.query})"
         >
           <div class="todo-main">
-            <div class="todo-title">{{ todo.title }}</div>
-            <div class="todo-sub">{{ todo.sub }}</div>
+            <div class="todo-title">{{todo.type}} · {{todo.title}}</div>
+            <div class="todo-sub">{{todo.customer}}</div>
           </div>
           <el-badge
-            :value="todo.count"
-            :type="todo.danger ? 'danger' : 'primary'"
+            :value="todo.overdue?'超时':'待处理'"
+            :type="todo.overdue ? 'danger' : 'primary'"
           />
         </div>
-        <div class="todo-footer">今日已完成 3 项跟进</div>
+        <el-empty v-if="todoStore.data && !todos.length" description="暂无待处理事项" :image-size="40"/><p v-if="todoStore.error">{{todoStore.error}}</p><div class="todo-footer"><el-button link type="primary" @click="router.push('/todo')">查看全部待办</el-button> · 本人今日记录 {{todoStore.data?.followedToday??'—'}} 次跟进</div>
       </el-card>
 
       <!-- 日历 -->
@@ -64,12 +58,12 @@
         <template #header>
           <div class="card-head">
             <span>日历</span>
-            <span class="card-head-sub">本月 9 个日程</span>
+          <span class="card-head-sub">北京时间</span>
           </div>
         </template>
         <div class="calendar-head">
-          <span class="cal-month">2026年11月</span>
-          <el-button size="small" link type="primary">今天</el-button>
+          <span class="cal-month">{{ today.year }}年{{ today.month }}月</span>
+          <el-button size="small" link type="primary" @click="refresh">今天</el-button>
         </div>
         <div class="calendar">
           <div class="cal-week">
@@ -77,10 +71,10 @@
           </div>
           <div class="cal-grid">
             <span
-              v-for="d in 30"
-              :key="d"
+              v-for="(d, index) in calendarDays"
+              :key="index"
               class="cal-day"
-              :class="{ today: d === 10 }"
+              :class="{ today: d === today.day }"
             >{{ d }}</span>
           </div>
         </div>
@@ -91,10 +85,10 @@
         <template #header>
           <div class="card-head">
             <span>今日日程</span>
-            <span class="card-head-sub">4 项</span>
+            <span class="card-head-sub">{{schedules.length}} 项已记录联系安排</span>
           </div>
         </template>
-        <div v-for="schedule in schedules" :key="schedule.time" class="schedule-item">
+        <el-empty v-if="!schedules.length" description="今日暂无已记录的联系安排" :image-size="40"/><div v-for="schedule in schedules" :key="schedule.time" class="schedule-item">
           <div class="schedule-time">{{ schedule.time }}</div>
           <div class="schedule-dot" :class="schedule.type"></div>
           <div class="schedule-info">
@@ -116,131 +110,86 @@
         <template #header>
           <div class="card-head">
             <span>成交金额趋势</span>
-            <span class="card-head-sub">近 7 日 / 日均 ¥21.2 万</span>
+            <span class="card-head-sub">{{chartData?.trend.available?'周期合计 ¥'+dashboardMoney(chartData.trend.gross)+' / 日均 ¥'+dashboardMoney(chartData.trend.dailyAverage):'—'}}</span>
           </div>
         </template>
-        <div ref="trendRef" class="chart-box"></div>
+        <div v-loading="chartsLoading"><el-alert v-if="chartsError" :title="chartsError" type="error" :closable="false"/><el-empty v-else-if="!chartsLoading && !chartData?.trend.available" :description="chartData?.trend.reason||'暂无统计数据'" :image-size="50"/><el-empty v-else-if="!chartsLoading && !chartData?.trend.orders" description="所选周期暂无已确认订单" :image-size="50"/><div v-show="chartData?.trend.available && chartData.trend.orders>0" ref="trendRef" class="chart-box"></div></div><p class="chart-note">{{chartData?.start}} 至 {{chartData?.end}} · {{chartData?.trend.note}}</p>
       </el-card>
       <el-card class="chart-card" shadow="never">
         <template #header>
           <div class="card-head">
             <span>销售漏斗</span>
-            <span class="card-head-sub">¥19.7M</span>
+            <span class="card-head-sub">{{chartData?.funnel.available?'新增 '+chartData.funnel.leads+' 条 · 成交率 '+(chartData.funnel.conversionRate==null?'—':chartData.funnel.conversionRate+'%'):'—'}}</span>
           </div>
         </template>
-        <div ref="funnelRef" class="chart-box"></div>
+        <div v-loading="chartsLoading"><el-alert v-if="chartsError" :title="chartsError" type="error" :closable="false"/><el-empty v-else-if="!chartsLoading && !chartData?.funnel.available" :description="chartData?.funnel.reason||'暂无统计数据'" :image-size="50"/><el-empty v-else-if="!chartsLoading && !chartData?.funnel.leads" description="所选周期暂无可见新增线索" :image-size="50"/><div v-show="chartData?.funnel.available && chartData.funnel.leads>0" ref="funnelRef" class="chart-box"></div></div><p v-if="chartData?.funnel.available" class="chart-note"><span v-for="stage in chartData.funnel.rows" :key="stage.name" style="display:inline-block;margin-right:12px">{{stage.name}} {{stage.value}}</span></p><p class="chart-note">{{chartData?.funnel.note}}<span v-if="chartData?.funnel.unlinked"> 有 {{chartData.funnel.unlinked}} 条已转化线索缺少可见关联或有效转化时间，未推测后续成交。</span></p>
       </el-card>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import * as echarts from 'echarts'
-import { Refresh, Top, Bottom } from '@element-plus/icons-vue'
+import { Refresh } from '@element-plus/icons-vue'
 import { useUserStore } from '@/store/user'
+import {useTodoStore} from '@/store/todos'
+import {useRouter} from 'vue-router'
+const todoStore=useTodoStore(),router=useRouter()
+import request from '@/utils/request'
+import { beijingDate, monthDays } from '@/utils/calendar'
+import {dashboardMoney,trendOption,funnelOption} from '@/utils/dashboard-charts'
 
 const userStore = useUserStore()
 const userName = computed(() => userStore.userInfo?.name || '用户')
 
-const todayText = '2026 年 11 月 10 日 周二'
+const timestamp=ref(Date.now())
+const timeSource=ref('正在同步')
+let anchor=timestamp.value, anchorTick=performance.now(), tickTimer, syncTimer
+let syncing=false
+const today=computed(()=>beijingDate(timestamp.value))
+const todayText=computed(()=>`${today.value.year} 年 ${today.value.month} 月 ${today.value.day} 日 周${weekDays[today.value.weekday]}`)
+const timeText=computed(()=>new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(timestamp.value))
+const greeting=computed(()=>today.value.hour<6?'凌晨好':today.value.hour<12?'上午好':today.value.hour<18?'下午好':'晚上好')
+const calendarDays=computed(()=>monthDays(today.value.year,today.value.month))
+const tick=()=>{ timestamp.value=anchor+performance.now()-anchorTick }
+async function syncTime() {
+  if (syncing) return
+  syncing=true
+  const start=performance.now()
+  try {
+    const res=await request.get('/time')
+    anchor=res.data.timestamp+(performance.now()-start)/2
+    anchorTick=performance.now()
+    timeSource.value=res.data.source==='network'?'网络已同步':'服务器时间，待网络校时'
+    tick()
+  } catch { timeSource.value='网络同步暂不可用'; tick() }
+  finally { syncing=false }
+}
+function resumeClock() { if (!document.hidden) refresh() }
 const month = ref('month')
-const refresh = () => {}
+const finance=ref(null)
+let financeVersion=0
+async function loadFinance(){const version=++financeVersion;finance.value=null;try{const r=await request.get('/sales-orders/accounts/summary',{params:{period:month.value}});if(version===financeVersion)finance.value=r.data}catch{if(version===financeVersion)finance.value=null}}
+const refresh = () => {syncTime();loadFinance();loadCharts();todoStore.refresh()}
+const kpis=computed(()=>[['订单成交额','payable_amount','本周期确认订单原成交额'],['净销售额','net_amount','扣减对应订单已验收退货'],['实际回款','received_amount','本周期实际收款日期口径'],['实际退款','refunded_amount','本周期退款登记日期口径']].map(([label,key,note])=>({label,value:finance.value?'¥'+Number(finance.value.totals[key]).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}):'—',note})))
+watch(month,()=>{loadFinance();loadCharts()})
 
-const kpis = [
-  { label: '本月新增线索', value: '286 条', rate: '↑12.4%', up: true },
-  { label: '新增客户', value: '74 家', rate: '↑8.1%', up: true },
-  { label: '成交金额', value: '¥128.6 万', rate: '↓3.6%', up: false },
-  { label: '线索转化率', value: '27.8%', rate: '↑2.2%', up: true }
-]
-
-const todos = [
-  { title: '待联系线索', sub: '48小时内需首次联系', count: 12 },
-  { title: '待跟进客户', sub: '进入下一跟进节点', count: 8 },
-  { title: '待联系商机', sub: '商机阶段停滞超期', count: 5 },
-  { title: '待审批审批', sub: '合同与费用审批', count: 3 },
-  { title: '待处理回款', sub: '2 笔已逾期', count: 6, danger: true }
-]
-
+const todos=computed(()=>(todoStore.data?.items||[]).slice(0,5))
 const weekDays = ['日', '一', '二', '三', '四', '五', '六']
-
-const schedules = [
-  { time: '09:30', type: 'internal', title: '晨会：销售一部周复盘', place: '三楼会议室', tag: '内部', tagType: 'info' },
-  { time: '11:00', type: 'client', title: '恒瑞医疗：合同条款沟通', place: '线上腾讯会议', tag: '客户', tagType: 'danger' },
-  { time: '14:30', type: 'opp', title: '远洋物流：二期方案汇报', place: '客户现场', tag: '商机', tagType: 'warning' },
-  { time: '16:00', type: 'payment', title: '回款跟进：博雅教育尾款', place: '电话', tag: '回款', tagType: 'success' }
-]
+const schedules=computed(()=>(todoStore.data?.items||[]).filter(t=>t.type==='客户跟进' && t.dueAt?.slice(0,10)===todoStore.data.today).map(t=>({time:t.dueAt.slice(11,16),type:'client',title:t.customer,place:t.title,tag:t.overdue?'已超时':'待联系',tagType:t.overdue?'danger':'info'})))
 
 const trendRef = ref(null)
 const funnelRef = ref(null)
 let trendChart = null
 let funnelChart = null
 
-const renderCharts = () => {
-  if (trendRef.value) {
-    trendChart = echarts.init(trendRef.value)
-    trendChart.setOption({
-      grid: { left: 40, right: 20, top: 20, bottom: 30 },
-      xAxis: {
-        type: 'category',
-        data: ['11/04', '11/05', '11/06', '11/07', '11/08', '11/09', '11/10'],
-        axisLine: { lineStyle: { color: '#dcdfe6' } },
-        axisTick: { show: false }
-      },
-      yAxis: {
-        type: 'value',
-        splitLine: { lineStyle: { color: '#f0f2f5' } },
-        axisLabel: { formatter: '{value}万' }
-      },
-      tooltip: { trigger: 'axis' },
-      series: [
-        {
-          type: 'line',
-          data: [16, 22, 18, 26, 24, 30, 28],
-          smooth: true,
-          symbol: 'circle',
-          symbolSize: 6,
-          lineStyle: { width: 3, color: '#409eff' },
-          itemStyle: { color: '#409eff' },
-          areaStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(64,158,255,0.25)' },
-              { offset: 1, color: 'rgba(64,158,255,0)' }
-            ])
-          }
-        }
-      ]
-    })
-  }
-
-  if (funnelRef.value) {
-    funnelChart = echarts.init(funnelRef.value)
-    funnelChart.setOption({
-      tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
-      series: [
-        {
-          type: 'funnel',
-          left: '10%',
-          top: 10,
-          bottom: 10,
-          width: '80%',
-          minSize: '20%',
-          sort: 'descending',
-          gap: 4,
-          label: { show: true, position: 'inside', color: '#fff' },
-          itemStyle: { borderWidth: 0 },
-          data: [
-            { value: 120, name: '线索' },
-            { value: 80, name: '商机' },
-            { value: 50, name: '意向客户' },
-            { value: 30, name: '报价' },
-            { value: 15, name: '成交' }
-          ]
-        }
-      ]
-    })
-  }
-}
+const chartData=ref(null),chartsLoading=ref(false),chartsError=ref('')
+let chartsVersion=0,businessRefresh
+function disposeCharts(){trendChart?.dispose();funnelChart?.dispose();trendChart=funnelChart=null}
+async function loadCharts(){const version=++chartsVersion;chartData.value=null;chartsError.value='';chartsLoading.value=true;disposeCharts();try{const result=await request.get('/dashboard/charts',{params:{period:month.value},silent:true});if(version!==chartsVersion)return;chartData.value=result.data;await nextTick();if(version!==chartsVersion)return;renderCharts()}catch(e){if(version===chartsVersion)chartsError.value=e.response?.data?.message||'工作台图表读取失败，请刷新重试'}finally{if(version===chartsVersion)chartsLoading.value=false}}
+function renderCharts(){disposeCharts();if(chartData.value?.trend.available && chartData.value.trend.orders>0 && trendRef.value){trendChart=echarts.init(trendRef.value);trendChart.setOption(trendOption(chartData.value.trend))}if(chartData.value?.funnel.available && chartData.value.funnel.leads>0 && funnelRef.value){funnelChart=echarts.init(funnelRef.value);funnelChart.setOption(funnelOption(chartData.value.funnel))}}
+function businessChanged(){clearTimeout(businessRefresh);businessRefresh=setTimeout(()=>{if(!document.hidden){loadFinance();loadCharts()}},300)}
 
 const handleResize = () => {
   trendChart?.resize()
@@ -248,11 +197,22 @@ const handleResize = () => {
 }
 
 onMounted(() => {
-  renderCharts()
+  loadFinance()
+  loadCharts()
+  syncTime()
+  tickTimer=setInterval(tick,1000)
+  syncTimer=setInterval(syncTime,60000)
+  document.addEventListener('visibilitychange',resumeClock)
+  window.addEventListener('crm:business-changed',businessChanged)
   window.addEventListener('resize', handleResize)
 })
 
 onBeforeUnmount(() => {
+  chartsVersion++;financeVersion++;clearTimeout(businessRefresh)
+  window.removeEventListener('crm:business-changed',businessChanged)
+  clearInterval(tickTimer)
+  clearInterval(syncTimer)
+  document.removeEventListener('visibilitychange',resumeClock)
   window.removeEventListener('resize', handleResize)
   trendChart?.dispose()
   funnelChart?.dispose()
@@ -260,6 +220,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.chart-note{color:#909399;font-size:12px;line-height:1.7;margin-top:12px}
 .dashboard {
   display: flex;
   flex-direction: column;

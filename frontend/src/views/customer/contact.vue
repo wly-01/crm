@@ -6,7 +6,7 @@
         <el-button type="primary" :icon="Plus" @click="openDialog()">新增联系人</el-button>
       </div>
 
-      <el-table :data="contacts" stripe v-loading="loading">
+      <el-table :data="pagedRows" stripe v-loading="loading">
         <el-table-column prop="name" label="姓名" width="120" />
         <el-table-column prop="customer" label="所属客户" min-width="180" />
         <el-table-column prop="position" label="职位" width="140" />
@@ -26,7 +26,7 @@
         </el-table-column>
       </el-table>
 
-      <el-pagination class="pager" background layout="total, prev, pager, next" :total="total" :page-size="10" />
+      <el-pagination v-model:current-page="currentPage" class="pager" background layout="total, prev, pager, next" :total="total" :page-size="10" />
     </el-card>
 
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑联系人' : '新增联系人'" width="520px">
@@ -61,6 +61,7 @@
 </template>
 
 <script setup>
+import { useListPage } from '@/utils/use-list-page'
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Plus } from '@element-plus/icons-vue'
@@ -134,6 +135,7 @@ const remove = async (row) => {
 }
 
 onMounted(() => { load(); loadCustomers() })
+const { currentPage, pagedRows } = useListPage(contacts, [keyword])
 </script>
 
 <style scoped>

@@ -50,7 +50,7 @@ public class DataInitializer implements ApplicationRunner {
         Long roleAdmin = lastId();
         jdbc.update("INSERT INTO sys_role(name,code,description,status) VALUES('销售经理','ROLE_SALES_MANAGER','管理销售团队，查看部门数据',1)");
         Long roleManager = lastId();
-        jdbc.update("INSERT INTO sys_role(name,code,description,status) VALUES('销售专员','ROLE_SALES','负责客户跟进与商机转化',1)");
+        jdbc.update("INSERT INTO sys_role(name,code,description,status) VALUES('销售专员','ROLE_SALES','负责客户跟进与客户成交',1)");
         Long roleSales = lastId();
         jdbc.update("INSERT INTO sys_role(name,code,description,status) VALUES('市场专员','ROLE_MARKETING','负责线索获取与市场活动',1)");
         Long roleMarketing = lastId();
@@ -59,9 +59,9 @@ public class DataInitializer implements ApplicationRunner {
 
         // 3. 角色权限：一级模块权限 code（授予该角色对应的一级模块）
         // 系统管理员：拥有全部（前端 hasPermission 对"系统管理员"直接放行，这里仍授予全部权限便于权限矩阵展示）
-        grantModulePermissions(roleAdmin, List.of("dashboard","todo","clue","customer","opportunity","order","approval","data","target","setting"));
-        grantModulePermissions(roleManager, List.of("dashboard","todo","clue","customer","opportunity","order","data","target"));
-        grantModulePermissions(roleSales, List.of("dashboard","todo","clue","customer","opportunity","target"));
+        grantModulePermissions(roleAdmin, List.of("dashboard","todo","clue","customer","order","approval","data","target","setting"));
+        grantModulePermissions(roleManager, List.of("dashboard","todo","clue","customer","order","data","target"));
+        grantModulePermissions(roleSales, List.of("dashboard","todo","clue","customer","target"));
         grantModulePermissions(roleMarketing, List.of("dashboard","todo","clue","data","target"));
         grantModulePermissions(roleFinance, List.of("dashboard","order","approval","data","target"));
 

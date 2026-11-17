@@ -12,26 +12,26 @@
         <el-button type="primary" :icon="Plus" @click="openDialog()">新建合同</el-button>
       </div>
 
-      <el-table :data="contracts" stripe v-loading="loading">
+      <el-table :data="pagedRows" stripe v-loading="loading">
         <el-table-column prop="no" label="合同编号" width="160" />
         <el-table-column prop="customer" label="客户" min-width="160" />
-        <el-table-column prop="amount" label="合同金额" width="120">
-          <template #default="{ row }"><span class="amount">¥{{ row.amount }}万</span></template>
+        <el-table-column prop="amount" label="合同金额" width="130">
+          <template #default="{ row }"><span class="amount">¥{{ row.amount }}</span></template>
         </el-table-column>
         <el-table-column prop="status" label="状态" width="100">
           <template #default="{ row }"><el-tag :type="statusType(row.status)" size="small">{{ row.status }}</el-tag></template>
         </el-table-column>
         <el-table-column prop="signDate" label="签署日期" width="130" />
         <el-table-column prop="owner" label="负责人" width="100" />
-        <el-table-column label="操作" width="140" fixed="right">
+        <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
-            <el-button size="small" type="primary" link @click="openDialog(row)">编辑</el-button>
+            <el-button size="small" type="primary" link @click="attachmentId=row.id;attachmentsVisible=true">附件</el-button><el-button size="small" type="primary" link @click="openDialog(row)">编辑</el-button>
             <el-button size="small" type="danger" link @click="remove(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
 
-      <el-pagination class="pager" background layout="total, prev, pager, next" :total="total" :page-size="10" />
+      <el-pagination v-model:current-page="currentPage" class="pager" background layout="total, prev, pager, next" :total="total" :page-size="10" />
     </el-card>
 
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑合同' : '新建合同'" width="520px">
@@ -45,7 +45,7 @@
           </el-select>
         </el-form-item>
         <el-form-item label="合同金额">
-          <el-input-number v-model="form.amount" :min="0" :precision="0" style="width: 100%" />
+          <el-input-number v-model="form.amount" :min="0" :precision="2" style="width: 100%" />
         </el-form-item>
         <el-form-item label="状态">
           <el-select v-model="form.status" placeholder="请选择状态" style="width: 100%">
@@ -68,10 +68,16 @@
       </template>
     </el-dialog>
   </div>
+<el-drawer v-model="attachmentsVisible" title="合同扫描件与业务附件" size="95%" destroy-on-close><BusinessAttachments v-if="attachmentsVisible" target-type="CONTRACT" :target-id="attachmentId"/></el-drawer>
 </template>
 
 <script setup>
+import { useListPage } from '@/utils/use-list-page'
 import { ref, reactive, onMounted } from 'vue'
+import {getUser} from '@/utils/auth'
+import {hasPermission} from '@/utils/permission'
+import BusinessAttachments from '@/components/BusinessAttachments.vue'
+const attachmentsVisible=ref(false),attachmentId=ref()
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Plus } from '@element-plus/icons-vue'
 import { listContracts, createContract, updateContract, deleteContract } from '@/api/business'
@@ -103,6 +109,7 @@ const load = async () => {
 }
 
 const loadCustomers = async () => {
+  if(!hasPermission(getUser(),'customer'))return
   const res = await listCustomers({})
   customerOptions.value = res.data || []
 }
@@ -152,6 +159,7 @@ const remove = async (row) => {
 const statusType = (s) => ({ 待签署: 'warning', 执行中: 'primary', 已完成: 'success', 已终止: 'info' }[s] || 'info')
 
 onMounted(() => { load(); loadCustomers() })
+const { currentPage, pagedRows } = useListPage(contracts, [keyword, status])
 </script>
 
 <style scoped>

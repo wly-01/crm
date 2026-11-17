@@ -12,10 +12,11 @@ import java.util.List;
 @RequiredArgsConstructor
 public class FollowService {
     private final FollowMapper mapper;
+    private final com.crm.auth.DataScope scope;
     private final CustomerMapper customerMapper;
 
     public List<Follow> list(String keyword) {
-        var list = mapper.findAll();
+        var list = mapper.findAll().stream().filter(f->scope.customerVisible(f.getCustomerId())).toList();
         if (keyword == null || keyword.isBlank()) return list;
         return list.stream().filter(f ->
                 (f.getContent() != null && f.getContent().contains(keyword.trim()))
@@ -28,6 +29,7 @@ public class FollowService {
         if (request.content() == null || request.content().isBlank()) {
             throw new BusinessException("跟进内容不能为空");
         }
+        scope.requireCustomer(request.customerId(),true);
         var follow = new Follow();
         follow.setCustomerId(request.customerId());
         follow.setCustomer(request.customerId() == null ? null : customerMapper.findById(request.customerId()) == null ? null : customerMapper.findById(request.customerId()).getName());

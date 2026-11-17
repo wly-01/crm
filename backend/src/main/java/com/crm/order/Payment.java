@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 @Data
 public class Payment {
     private Long id;
+    private Long linkedOrderId;
     private String contractNo;
     private String customer;
     private BigDecimal total;

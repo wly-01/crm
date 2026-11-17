@@ -41,6 +41,50 @@ public class OrderController {
         return ApiResponse.ok(null);
     }
 
+    // ============ 产品分类 ============
+    @GetMapping("/api/product-categories")
+    public ApiResponse<List<ProductCategory>> categories() {
+        return ApiResponse.ok(service.categories());
+    }
+
+    @PostMapping("/api/product-categories")
+    public ApiResponse<ProductCategory> createCategory(@Valid @RequestBody ProductCategoryRequest request) {
+        return ApiResponse.ok(service.createCategory(request));
+    }
+
+    @PutMapping("/api/product-categories/{id}")
+    public ApiResponse<ProductCategory> updateCategory(@PathVariable Long id, @Valid @RequestBody ProductCategoryRequest request) {
+        return ApiResponse.ok(service.updateCategory(id, request));
+    }
+
+    @DeleteMapping("/api/product-categories/{id}")
+    public ApiResponse<Void> deleteCategory(@PathVariable Long id) {
+        service.deleteCategory(id);
+        return ApiResponse.ok(null);
+    }
+
+    // ============ 产品单位 ============
+    @GetMapping("/api/product-units")
+    public ApiResponse<List<ProductUnit>> units() {
+        return ApiResponse.ok(service.units());
+    }
+
+    @PostMapping("/api/product-units")
+    public ApiResponse<ProductUnit> createUnit(@Valid @RequestBody ProductUnitRequest request) {
+        return ApiResponse.ok(service.createUnit(request));
+    }
+
+    @PutMapping("/api/product-units/{id}")
+    public ApiResponse<ProductUnit> updateUnit(@PathVariable Long id, @Valid @RequestBody ProductUnitRequest request) {
+        return ApiResponse.ok(service.updateUnit(id, request));
+    }
+
+    @DeleteMapping("/api/product-units/{id}")
+    public ApiResponse<Void> deleteUnit(@PathVariable Long id) {
+        service.deleteUnit(id);
+        return ApiResponse.ok(null);
+    }
+
     // ============ 合同 ============
     @GetMapping("/api/contracts")
     public ApiResponse<List<Contract>> contracts(

@@ -74,26 +74,6 @@ export function createFollow(data) {
   return request({ url: '/follows', method: 'post', data })
 }
 
-// ============ 商机 ============
-export function listOpportunities(params) {
-  return request({ url: '/opportunities', method: 'get', params })
-}
-export function getOpportunityStats() {
-  return request({ url: '/opportunities/stats', method: 'get' })
-}
-export function getOpportunity(id) {
-  return request({ url: `/opportunities/${id}`, method: 'get' })
-}
-export function createOpportunity(data) {
-  return request({ url: '/opportunities', method: 'post', data })
-}
-export function updateOpportunity(id, data) {
-  return request({ url: `/opportunities/${id}`, method: 'put', data })
-}
-export function deleteOpportunity(id) {
-  return request({ url: `/opportunities/${id}`, method: 'delete' })
-}
-
 // ============ 产品 ============
 export function listProducts(params) {
   return request({ url: '/products', method: 'get', params })
@@ -109,6 +89,34 @@ export function updateProduct(id, data) {
 }
 export function deleteProduct(id) {
   return request({ url: `/products/${id}`, method: 'delete' })
+}
+
+// ============ 产品分类 ============
+export function listProductCategories() {
+  return request({ url: '/product-categories', method: 'get' })
+}
+export function createProductCategory(data) {
+  return request({ url: '/product-categories', method: 'post', data })
+}
+export function updateProductCategory(id, data) {
+  return request({ url: `/product-categories/${id}`, method: 'put', data })
+}
+export function deleteProductCategory(id) {
+  return request({ url: `/product-categories/${id}`, method: 'delete' })
+}
+
+// ============ 产品单位 ============
+export function listProductUnits() {
+  return request({ url: '/product-units', method: 'get' })
+}
+export function createProductUnit(data) {
+  return request({ url: '/product-units', method: 'post', data })
+}
+export function updateProductUnit(id, data) {
+  return request({ url: `/product-units/${id}`, method: 'put', data })
+}
+export function deleteProductUnit(id) {
+  return request({ url: `/product-units/${id}`, method: 'delete' })
 }
 
 // ============ 合同 ============

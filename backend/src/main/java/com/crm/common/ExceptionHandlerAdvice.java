@@ -10,6 +10,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class ExceptionHandlerAdvice {
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    @ResponseStatus(HttpStatus.PAYLOAD_TOO_LARGE)
+    public ApiResponse<Void> uploadSize(org.springframework.web.multipart.MaxUploadSizeExceededException e) {
+        return new ApiResponse<>(413, "文件超出大小限制：业务附件每个不超过10MB，头像不超过2MB", null);
+    }
     @ExceptionHandler(BusinessException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiResponse<Void> business(BusinessException e) {

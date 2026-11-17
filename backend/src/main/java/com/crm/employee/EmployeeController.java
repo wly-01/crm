@@ -13,6 +13,13 @@ import java.util.List;
 public class EmployeeController {
     private final EmployeeService service;
 
+    public record PasswordReset(String password, String reason) {}
+    @PostMapping("/{id}/reset-password")
+    public ApiResponse<Void> resetPassword(@PathVariable Long id, @RequestBody PasswordReset request) {
+        service.resetPassword(id, request.password(), request.reason());
+        return ApiResponse.ok(null);
+    }
+
     @GetMapping
     public ApiResponse<List<Employee>> list() {
         return ApiResponse.ok(service.list());

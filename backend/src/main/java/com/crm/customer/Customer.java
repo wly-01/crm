@@ -5,6 +5,10 @@ import lombok.Data;
 @Data
 public class Customer {
     private Long id;
+    private boolean canWrite;
+    private Integer vip, purchaseCount;
+    private java.math.BigDecimal purchaseAmount;
+    private String lastPurchase;
     private String name;
     private String industry;
     private String level;

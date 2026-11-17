@@ -4,7 +4,7 @@
     <el-aside :width="isCollapse ? '64px' : '200px'" class="layout-aside">
       <div class="logo">
         <span class="logo-icon">✚</span>
-        <span v-if="!isCollapse" class="logo-text">慕安 CRM</span>
+        <span v-if="!isCollapse" class="logo-text">{{ themeStore.theme.logoText }}</span>
       </div>
 
       <el-scrollbar class="menu-scroll">
@@ -12,46 +12,25 @@
           :default-active="activeMenu"
           :collapse="isCollapse"
           :collapse-transition="false"
-          background-color="#0d1b2a"
-          text-color="#8ba3c0"
+          background-color="var(--crm-sidebar-bg)"
+          text-color="var(--crm-sidebar-text)"
           active-text-color="#ffffff"
           unique-opened
           @select="handleSelect"
         >
-          <template v-for="item in menus" :key="item.path">
-            <!-- 无子菜单 -->
-            <el-menu-item v-if="!item.children" :index="item.fullPath">
-              <el-icon><component :is="item.meta.icon" /></el-icon>
-              <template #title>{{ item.meta.title }}</template>
-            </el-menu-item>
-
-            <!-- 有子菜单 -->
-            <el-sub-menu v-else :index="item.fullPath">
-              <template #title>
-                <el-icon><component :is="item.meta.icon" /></el-icon>
-                <span>{{ item.meta.title }}</span>
-              </template>
-              <el-menu-item
-                v-for="child in item.children"
-                :key="child.path"
-                :index="child.fullPath"
-              >
-                <el-icon><component :is="child.meta.icon || 'Document'" /></el-icon>
-                <template #title>{{ child.meta.title }}</template>
-              </el-menu-item>
-            </el-sub-menu>
-          </template>
+          <NavigationBranch v-for="item in menus" :key="item.id" :item="item" />
         </el-menu>
       </el-scrollbar>
 
       <!-- 底部业绩目标卡片 -->
-      <div v-if="!isCollapse" class="aside-goal">
-        <div class="goal-head">Q4 业绩目标</div>
-        <div class="goal-value">68%</div>
+      <div v-if="!isCollapse && canViewGoal" class="aside-goal">
+        <div class="goal-head">{{ goal?.title || '本季度业绩目标' }}</div>
+        <div class="goal-value">{{ goal?.percent == null ? '—' : goal.percent.toFixed(1)+'%' }}</div>
         <div class="goal-progress">
-          <div class="goal-inner" style="width: 68%"></div>
+          <div class="goal-inner" :style="{width:Math.min(100,Math.max(0,goal?.percent || 0))+'%'}"></div>
         </div>
-        <div class="goal-num">¥71.3万 / ¥104.0万</div>
+        <div v-if="goal?.basis && !goalError" class="goal-num">{{ goal.basis }}</div>
+        <div class="goal-num">{{ goalError || (goal?.percent == null ? '当前范围尚未设置本季度或月度目标' : '¥'+goalMoney(goal.actual)+' / ¥'+goalMoney(goal.target)) }}</div>
       </div>
     </el-aside>
 
@@ -74,7 +53,7 @@
             ref="searchInputRef"
             v-model="searchKeyword"
             class="header-search"
-            placeholder="搜索客户、线索、合同…"
+            placeholder="搜索线索名称、酒店/民宿、联系电话"
             :prefix-icon="Search"
             clearable
             @keyup.enter="handleSearch"
@@ -84,17 +63,15 @@
             </template>
           </el-input>
 
-          <el-button type="primary" @click="handleCreate">
-            <el-icon><Plus /></el-icon>新建
-          </el-button>
+          <el-dropdown v-if="newActions.length" trigger="click" @command="handleCreate"><el-button type="primary"><el-icon><Plus /></el-icon>新建</el-button><template #dropdown><el-dropdown-menu><el-dropdown-item v-for="action in newActions" :key="action.path" :command="action.path">{{action.label}}</el-dropdown-item></el-dropdown-menu></template></el-dropdown>
 
-          <el-badge :value="3" class="notify-badge">
-            <el-icon class="notify-icon"><Bell /></el-icon>
+          <el-badge :value="todoStore.data?.total||0" :hidden="!todoStore.data?.total" :max="99" class="notify-badge" @click="router.push('/todo')">
+            <el-button link title="查看待办事项" aria-label="查看待办事项"><el-icon class="notify-icon"><Bell /></el-icon></el-button>
           </el-badge>
 
           <el-dropdown trigger="click" @command="handleCommand">
             <span class="user-info">
-              <el-avatar :size="32" class="user-avatar">{{ avatarText }}</el-avatar>
+              <el-avatar :size="32" :src="userStore.userInfo?.avatar" class="user-avatar">{{ avatarText }}</el-avatar>
               <span class="user-name">{{ userStore.userInfo?.name || '未登录' }}</span>
               <el-icon><ArrowDown /></el-icon>
             </span>
@@ -131,51 +108,53 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import NavigationBranch from '@/components/NavigationBranch.vue'
+import { buildNavigation } from '@/utils/navigation'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Expand, Fold, ArrowDown, SwitchButton, Search, Plus, Bell, User
 } from '@element-plus/icons-vue'
 import { useUserStore } from '@/store/user'
+import { useThemeStore } from '@/store/theme'
+import {useTodoStore} from '@/store/todos'
 import { hasPermission } from '@/utils/permission'
+import request from '@/utils/request'
+import {createActions,quarterGoal} from '@/utils/workspace-actions'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const themeStore = useThemeStore()
+const todoStore=useTodoStore()
+let todoTimer, todoDebounce
+function refreshTodos(){if(userStore.userInfo?.handoverOnly){todoStore.clear();goal.value=null;return}if(document.hidden)return;clearTimeout(todoDebounce);todoDebounce=setTimeout(()=>{todoStore.refresh();refreshGoal()},250)}
+watch(()=>route.fullPath,refreshTodos)
 
 const isCollapse = ref(false)
 const searchKeyword = ref('')
 const searchInputRef = ref(null)
 
-// 从路由表生成菜单（取根布局下的子路由），并计算完整路径
+// 权限树直接取自共享 store，菜单会随权限管理页「刷新」实时更新
+const permissionTree = computed(() => themeStore.permissionTree)
+
 const menus = computed(() => {
-  const rootRoute = router.options.routes.find((r) => r.path === '/')
-  const userInfo = userStore.userInfo
-
-  const children = (rootRoute?.children || []).filter((item) => {
-    if (item.meta?.hidden) return false
-    // 根据用户权限过滤菜单
-    const perm = item.meta?.permission
-    if (!perm) return true
-    return hasPermission(userInfo, perm)
-  })
-
-  return children.map((item) => {
-    const fullPath = `/${item.path}`.replace(/\/+/g, '/')
-    const mapped = { ...item, fullPath }
-    if (item.children) {
-      mapped.children = item.children.map((child) => ({
-        ...child,
-        fullPath: `${fullPath}/${child.path}`.replace(/\/+/g, '/')
-      }))
-    }
-    return mapped
-  })
+  const rootRoute=router.options.routes.find(r=>r.path==='/')
+  return buildNavigation(permissionTree.value,rootRoute?.children || [],userStore.userInfo)
 })
 
 const activeMenu = computed(() => route.path)
-const currentTitle = computed(() => route.meta?.title || '')
+const currentTitle = computed(() => {
+  function find(items) {
+    for(const item of items) {
+      if(item.fullPath===route.path) return item.meta.title
+      const title=find(item.children || [])
+      if(title) return title
+    }
+  }
+  return find(menus.value) || route.meta?.title || ''
+})
 
 const avatarText = computed(() => {
   const name = userStore.userInfo?.name || 'U'
@@ -188,8 +167,14 @@ const handleSelect = (index) => {
   }
 }
 
-const handleCreate = () => {
-  ElMessage.info('新建功能开发中')
+const newActions=computed(()=>createActions(userStore.userInfo))
+const goal=ref(null),goalError=ref('')
+let goalVersion=0
+const canViewGoal=computed(()=>!userStore.userInfo?.handoverOnly && hasPermission(userStore.userInfo,'target'))
+const goalMoney=value=>Number(value).toLocaleString('zh-CN',{maximumFractionDigits:2})
+async function refreshGoal(){const version=++goalVersion;if(!canViewGoal.value){goal.value=null;return}try{const result=await request.get('/targets',{silent:true});if(version===goalVersion){goal.value=quarterGoal(result.data);goalError.value=''}}catch{if(version===goalVersion){goal.value=null;goalError.value='目标加载失败，请稍后刷新'}}}
+const handleCreate = path => {
+  if(newActions.value.some(action=>action.path===path)) router.push({path,query:{action:'new'}})
 }
 
 // 全局搜索：回车后根据关键词跳转到对应业务列表页
@@ -208,11 +193,24 @@ const handleGlobalKeydown = (e) => {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   window.addEventListener('keydown', handleGlobalKeydown)
+  try { await userStore.fetchUserInfo() } catch { return }
+  if (userStore.userInfo?.handoverOnly) { router.replace('/clue/lead');return }
+  refreshTodos()
+  todoTimer=setInterval(refreshTodos,60000)
+  window.addEventListener('crm:business-changed',refreshTodos)
+  document.addEventListener('visibilitychange',refreshTodos)
+  themeStore.loadTheme().then(() => themeStore.applyTheme())
+  // 加载权限树（含菜单图标/名称/排序元数据），用于菜单展示
+  themeStore.refreshPermissionTree(true)
 })
 
 onBeforeUnmount(() => {
+  goalVersion++
+  clearInterval(todoTimer);clearTimeout(todoDebounce);todoStore.clear()
+  window.removeEventListener('crm:business-changed',refreshTodos)
+  document.removeEventListener('visibilitychange',refreshTodos)
   window.removeEventListener('keydown', handleGlobalKeydown)
 })
 
@@ -241,7 +239,7 @@ const handleCommand = (command) => {
 }
 
 .layout-aside {
-  background-color: #0d1b2a;
+  background-color: var(--crm-sidebar-bg);
   transition: width 0.3s;
   overflow-x: hidden;
   display: flex;
@@ -263,7 +261,7 @@ const handleCommand = (command) => {
 .logo-icon {
   width: 26px;
   height: 26px;
-  background: #409eff;
+  background: var(--crm-primary);
   border-radius: 6px;
   display: flex;
   align-items: center;
@@ -287,7 +285,7 @@ const handleCommand = (command) => {
 
 .layout-aside :deep(.el-menu-item.is-active) {
   background-color: #1d3a5f;
-  border-right: 3px solid #409eff;
+  border-right: 3px solid var(--crm-primary);
 }
 
 .layout-aside :deep(.el-sub-menu .el-menu-item.is-active) {
@@ -323,7 +321,7 @@ const handleCommand = (command) => {
 
 .goal-inner {
   height: 100%;
-  background: #409eff;
+  background: var(--crm-primary);
   border-radius: 3px;
 }
 
@@ -392,7 +390,7 @@ const handleCommand = (command) => {
 }
 
 .user-avatar {
-  background-color: #409eff;
+  background-color: var(--crm-primary);
 }
 
 .layout-main {

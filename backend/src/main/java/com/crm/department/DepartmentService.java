@@ -13,6 +13,11 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class DepartmentService {
     private final DepartmentMapper mapper;
+    public DepartmentMapper.ManagerInfo managerInfo(Long departmentId) {
+        var department=detail(departmentId);
+        if (department.getManagerId()==null) throw new BusinessException("该负责人尚未关联员工，请编辑部门选择负责人");
+        return mapper.managerInfo(department.getManagerId());
+    }
 
     public List<Department> tree() {
         var departments = mapper.findAll();
@@ -94,5 +99,11 @@ public class DepartmentService {
         department.setParentId(Long.valueOf(0).equals(request.parentId()) ? null : request.parentId());
         department.setName(request.name().trim());
         department.setManager(request.manager());
+        department.setManagerId(request.managerId());
+        if (request.managerId()!=null) {
+            var manager=mapper.managerInfo(request.managerId());
+            if (manager==null) throw new BusinessException("负责人不存在");
+            department.setManager(manager.name());
+        }
     }
 }

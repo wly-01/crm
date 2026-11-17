@@ -1,120 +1,74 @@
 <template>
-  <div class="page">
-    <el-card shadow="never">
-      <div class="toolbar">
-        <el-radio-group v-model="tab" @change="load">
-          <el-radio-button label="todo">待我审批</el-radio-button>
-          <el-radio-button label="done">我已审批</el-radio-button>
-          <el-radio-button label="mine">我发起的</el-radio-button>
-        </el-radio-group>
-        <el-button type="primary" :icon="Plus" @click="dialogVisible = true">发起审批</el-button>
-      </div>
-
-      <el-table :data="approvals" stripe v-loading="loading">
-        <el-table-column prop="type" label="审批类型" width="120">
-          <template #default="{ row }"><el-tag :type="tagType(row.type)" size="small">{{ row.type }}</el-tag></template>
-        </el-table-column>
-        <el-table-column prop="title" label="审批标题" min-width="220" />
-        <el-table-column prop="applicant" label="发起人" width="100" />
-        <el-table-column prop="applyTime" label="发起时间" width="160" />
-        <el-table-column prop="status" label="状态" width="100">
-          <template #default="{ row }"><el-tag :type="statusType(row.status)" size="small">{{ row.status }}</el-tag></template>
-        </el-table-column>
-        <el-table-column label="操作" width="160" fixed="right">
-          <template #default="{ row }">
-            <template v-if="row.status === '审批中'">
-              <el-button size="small" type="success" link @click="approve(row, true)">通过</el-button>
-              <el-button size="small" type="danger" link @click="approve(row, false)">驳回</el-button>
-            </template>
-            <el-button v-else size="small" link>查看</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <el-pagination class="pager" background layout="total, prev, pager, next" :total="total" :page-size="10" />
-    </el-card>
-
-    <el-dialog v-model="dialogVisible" title="发起审批" width="520px">
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="90px">
-        <el-form-item label="审批类型">
-          <el-select v-model="form.type" placeholder="请选择类型" style="width: 100%">
-            <el-option label="合同审批" value="合同审批" />
-            <el-option label="费用审批" value="费用审批" />
-            <el-option label="折扣审批" value="折扣审批" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="审批标题" prop="title">
-          <el-input v-model="form.title" placeholder="请输入审批标题" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="save">提交</el-button>
-      </template>
-    </el-dialog>
-  </div>
+ <div class="approval-page">
+  <header><div><h1>业务审批中心</h1><p>按业务单据审批价格、退货和退款授权，处理结果同步原业务。</p></div><el-button v-if="canInventory" @click="inventoryVisible=true">库存调整审批</el-button><el-button @click="advanced=true">规则、代办与统计</el-button><el-button @click="load">刷新</el-button><el-button type="primary" @click="router.push('/order/sales')">前往订单发起申请</el-button></header>
+  <el-alert title="审批按提交时保存的规则逐级流转，全部节点通过后才进入后续业务。代办不扩大数据权限；超时只提醒、不自动批准。可在“规则、代办与统计”中查看当前规则。" type="info" show-icon :closable="false"/>
+  <section class="panel">
+   <el-tabs v-model="tab" @tab-change="load"><el-tab-pane label="待我审批" name="todo"/><el-tab-pane label="我发起的" name="mine"/><el-tab-pane label="我已处理" name="done"/><el-tab-pane label="全部审批（管理范围）" name="all"/></el-tabs>
+   <div class="filters"><el-input v-model="keyword" clearable placeholder="搜索订单、客户、申请人或审批标题"/><el-select v-model="type" clearable placeholder="全部审批类型"><el-option v-for="t in types" :key="t" :label="t" :value="t"/></el-select><el-select v-model="status" clearable placeholder="全部状态"><el-option v-for="s in statuses" :key="s" :label="s" :value="s"/></el-select><el-checkbox v-model="onlyOverdue">仅超时</el-checkbox><el-checkbox v-model="onlyEscalated">升级提醒</el-checkbox><span>{{filtered.length}} 条申请</span></div>
+   <el-alert v-if="error" :title="error" type="error" :closable="false"/>
+   <el-table :data="paged" stripe v-loading="loading" empty-text="当前范围暂无审批申请">
+    <el-table-column label="审批事项" min-width="240"><template #default="{row}"><el-link type="primary" @click="view(row.id)">{{row.title}}</el-link><div class="muted">{{row.customer_name || (row.legacy?'历史记录，仅供查阅':'')}} · #{{row.id}}</div></template></el-table-column>
+    <el-table-column label="当前节点 / 时限" width="180"><template #default="{row}">{{row.stageLabel}}<el-tag v-if="row.delegated" size="small">代办</el-tag><div v-if="row.status==='审批中' && !row.legacy" class="muted">{{time(row.deadline)}}<el-tag v-if="row.escalated" type="danger" size="small">升级提醒</el-tag><el-tag v-else-if="row.overdue" type="warning" size="small">已超时</el-tag><span v-if="row.reminded"> · 已催办</span></div></template></el-table-column><el-table-column prop="type" label="类型" width="150"/><el-table-column prop="applicant" label="申请人" width="115"/><el-table-column label="审批人" width="130"><template #default="{row}">{{row.approver_name || (row.legacy?'历史未记录':'待符合条件的人员处理')}}</template></el-table-column><el-table-column label="申请金额 / 上限" width="150"><template #default="{row}">{{money(row.requested_amount)}}</template></el-table-column><el-table-column label="提交时间" width="175"><template #default="{row}">{{time(row.created_at)}}<div class="muted" v-if="row.status==='审批中'">已等待 {{waiting(row.created_at)}}</div></template></el-table-column><el-table-column label="状态" width="110"><template #default="{row}"><el-tag :type="statusType(row.status)">{{row.status}}</el-tag></template></el-table-column><el-table-column label="操作" width="190" fixed="right"><template #default="{row}"><el-button link type="primary" @click="view(row.id)">详情</el-button><el-button v-if="row.canReview" link type="success" @click="view(row.id)">处理</el-button><el-button v-if="row.canWithdraw" link type="warning" @click="withdraw(row)">撤回</el-button></template></el-table-column>
+   </el-table><el-pagination v-model:current-page="page" :total="filtered.length" :page-size="12" layout="total, prev, pager, next"/>
+  </section>
+  <el-dialog v-model="visible" title="业务审批详情" width="1000px" :close-on-click-modal="false" destroy-on-close>
+   <template v-if="detail">
+    <div class="heading"><h2>{{detail.title}}</h2><el-tag :type="statusType(detail.status)">{{detail.status}}</el-tag></div>
+    <el-alert v-if="detail.legacy" title="该记录没有业务关联和明确的审批人，仅保留原始信息，不推断历史流程，也不能继续审批。" type="info" :closable="false"/>
+    <el-descriptions :column="2" border><el-descriptions-item label="申请人">{{detail.applicant || '历史未记录'}}</el-descriptions-item><el-descriptions-item label="审批人">{{detail.approver_name || '待符合条件的人员处理'}}</el-descriptions-item><el-descriptions-item label="申请时间">{{time(detail.created_at)}}</el-descriptions-item><el-descriptions-item label="处理人 / 时间">{{detail.reviewer_name || '—'}} / {{time(detail.reviewed_at)}}</el-descriptions-item><el-descriptions-item label="原订单成交额">{{money(detail.before_amount)}}</el-descriptions-item><el-descriptions-item :label="detail.business_type==='REFUND'?'结算授权上限':'本次申请金额'">{{money(detail.requested_amount)}}</el-descriptions-item><el-descriptions-item label="申请原因" :span="2">{{detail.reason || '历史未记录'}}</el-descriptions-item><el-descriptions-item v-if="detail.opinion" label="处理说明" :span="2">{{detail.opinion}}</el-descriptions-item></el-descriptions>
+    <template v-if="snapshot"><h3>提交时的业务快照</h3><p>客户：{{snapshot.customer}} · 订单状态：{{snapshot.status}} · 商品原价：{{money(snapshot.original)}} · 当时成交额：{{money(snapshot.payable)}}</p><el-table :data="snapshot.items || []" size="small" max-height="250"><el-table-column prop="product_name" label="商品"/><el-table-column prop="quantity" label="数量" width="100"/><el-table-column label="成交 / 退货减免金额" width="180"><template #default="{row}">{{money(row.refund_amount ?? row.payable_amount)}}</template></el-table-column></el-table></template>
+    <el-alert v-if="detail.business_type==='REFUND'" style="margin-top:15px" title="本次批准的是退货结算授权，总额为上限。实际现金退款仍受已收款与当前结算范围校验；批准不会自动转账，也不会标记已退款。" type="warning" :closable="false"/>
+    <p v-if="detail.currentOrder" class="muted">原订单当前状态：{{detail.currentOrder.status}}，当前成交额 {{money(detail.currentOrder.amount)}} <el-button link type="primary" @click="openBusiness">查看原业务</el-button></p>
+    <el-alert v-if="detail.business_type==='CREDIT'" title="授信例外仅授权该订单按提交时风险确认，不提高客户额度、不自动确认或发货。订单、政策或应收风险变化后需重新评估；任何人不能自审或重复完成两级。" type="warning" :closable="false"/><el-descriptions v-if="snapshot?.credit" :column="3" border style="margin-top:15px"><el-descriptions-item label="提交时额度">{{money(snapshot.credit.limit)}}</el-descriptions-item><el-descriptions-item label="当时客户欠款">{{money(snapshot.credit.exposure)}}</el-descriptions-item><el-descriptions-item label="当时逾期欠款">{{money(snapshot.credit.overdue)}}</el-descriptions-item><el-descriptions-item label="确认后预计欠款">{{money(snapshot.credit.projected)}}</el-descriptions-item></el-descriptions>
+    <template v-if="detail.steps?.length"><h3>审批节点（提交时确定）</h3><el-table :data="detail.steps" size="small"><el-table-column prop="sequence_no" label="级次" width="65"/><el-table-column label="审批角色" width="110"><template #default="{row}">{{roleLabels[row.role_code]}}</template></el-table-column><el-table-column prop="approver_name" label="指定审批人"/><el-table-column prop="status" label="节点状态" width="100"/><el-table-column label="实际处理人" min-width="130"><template #default="{row}">{{row.reviewer_name || '—'}}{{row.delegation_id?'（代办）':''}}</template></el-table-column><el-table-column label="处理 / 截止时间" min-width="180"><template #default="{row}">{{time(row.reviewed_at || row.due_at)}}</template></el-table-column><el-table-column label="意见" prop="opinion" min-width="160" show-overflow-tooltip/><el-table-column v-if="detail.admin && detail.status==='审批中'" label="调整未处理节点" width="200"><template #default="{row}"><el-select v-if="['待处理','待流转'].includes(row.status)" :model-value="row.approver_id" @change="id=>assignNode(row,id)"><el-option v-for="e in row.candidates||[]" :key="e.id" :value="e.id" :label="e.name+' / #'+e.id"/></el-select></template></el-table-column></el-table></template><p v-if="detail.last_reminded_at" class="muted">最近催办：{{time(detail.last_reminded_at)}}</p><h3>处理时间线</h3><el-timeline v-if="detail.events?.length"><el-timeline-item v-for="event in detail.events" :key="event.id" :timestamp="time(event.created_at)"><strong>{{event.action}}</strong> · {{event.operator_name || '系统'}}<p>{{event.reason}}</p></el-timeline-item></el-timeline><el-empty v-else description="没有可追溯的处理日志" :image-size="60"/>
+    <template v-if="detail.canReview"><el-alert v-if="detail.admin" title="管理员处理也会保存意见；代审或处理本人申请时，请在意见中说明依据。" type="warning" :closable="false"/><el-input v-model="opinion" type="textarea" :rows="3" maxlength="700" show-word-limit placeholder="填写审核依据；驳回时请明确需要补充或修改的内容" style="margin-top:15px"/></template>
+    <div v-if="detail.admin && detail.status==='审批中' && !detail.legacy" class="assign"><el-select v-model="assignee" placeholder="选择符合要求的审批人" filterable><el-option v-for="e in detail.candidates" :key="e.id" :label="e.name+' / #'+e.id" :value="e.id"/></el-select><el-button :disabled="!assignee" @click="assign">调整审批人</el-button></div>
+   </template>
+   <template #footer><el-button @click="visible=false">关闭</el-button><el-button v-if="detail?.canRemind" :disabled="busy" @click="remind">催办（每小时一次）</el-button><el-button v-if="detail?.canWithdraw" :disabled="busy" @click="withdraw(detail)">撤回申请</el-button><el-button v-if="detail?.canResubmit" :disabled="busy" @click="resubmit">补充原因并重提退款授权</el-button><template v-if="detail?.canReview"><el-button type="danger" :loading="busy" @click="decide(false)">驳回</el-button><el-button type="primary" :loading="busy" @click="decide(true)">批准并继续业务流程</el-button></template></template>
+  </el-dialog>
+ <el-drawer v-model="inventoryVisible" title="库存盘点、报损与调整审批" size="95%" destroy-on-close><InventoryApprovals v-if="inventoryVisible" :initial-id="String(route.query.inventoryId||'')"/></el-drawer>
+ <el-drawer v-model="advanced" title="审批规则、代办与统计" size="95%" destroy-on-close><ApprovalAdvanced v-if="advanced" @changed="load"/></el-drawer>
+ </div>
 </template>
-
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus } from '@element-plus/icons-vue'
-import { listApprovals, createApproval, approveApproval } from '@/api/business'
-
-const tab = ref('todo')
-const approvals = ref([])
-const loading = ref(false)
-const total = ref(0)
-
-const dialogVisible = ref(false)
-const saving = ref(false)
-const formRef = ref(null)
-const form = reactive({ type: '合同审批', title: '' })
-const rules = { title: [{ required: true, message: '请输入审批标题', trigger: 'blur' }] }
-
-const load = async () => {
-  loading.value = true
-  try {
-    const res = await listApprovals(tab.value)
-    const data = res.data || []
-    approvals.value = data
-    total.value = data.length
-  } finally {
-    loading.value = false
-  }
-}
-
-const save = () => {
-  formRef.value.validate(async (valid) => {
-    if (!valid) return
-    saving.value = true
-    try {
-      await createApproval({ type: form.type, title: form.title })
-      ElMessage.success('审批已发起')
-      dialogVisible.value = false
-      form.title = ''
-      load()
-    } finally {
-      saving.value = false
-    }
-  })
-}
-
-const approve = async (row, pass) => {
-  const action = pass ? '通过' : '驳回'
-  await ElMessageBox.confirm(`确定${action}审批「${row.title}」吗？`, '提示', { type: 'warning' })
-  await approveApproval(row.id, pass)
-  ElMessage.success(`已${action}`)
-  load()
-}
-
-const statusType = (s) => ({ 审批中: 'warning', 已通过: 'success', 已驳回: 'danger' }[s] || 'info')
-const tagType = (t) => ({ 合同审批: 'danger', 费用审批: 'warning', 折扣审批: 'primary' }[t] || 'info')
-
-onMounted(load)
+import {ref,computed,watch,onMounted,onBeforeUnmount} from 'vue'
+import {useRoute,useRouter} from 'vue-router'
+import {ElMessage,ElMessageBox} from 'element-plus'
+import request from '@/utils/request'
+import ApprovalAdvanced from './ApprovalAdvanced.vue'
+import InventoryApprovals from '../product/InventoryApprovals.vue'
+import {useUserStore} from '@/store/user'
+const userStore=useUserStore(),inventoryVisible=ref(false)
+const canInventory=computed(()=>userStore.userInfo?.roleCodes?.some(r=>['ROLE_ADMIN','ROLE_SALES_DIRECTOR','ROLE_PRODUCT_ADMIN'].includes(r)))
+const advanced=ref(false),onlyOverdue=ref(false),onlyEscalated=ref(false),roleLabels={MANAGER:'销售经理',DIRECTOR:'销售总监',FINANCE:'财务人员',ADMIN:'系统管理员'}
+const router=useRouter(),route=useRoute(),tab=ref('todo'),rows=ref([]),loading=ref(false),busy=ref(false),error=ref(''),keyword=ref(''),type=ref(''),status=ref(''),page=ref(1),visible=ref(false),detail=ref(null),opinion=ref(''),assignee=ref()
+watch(()=>route.query.inventoryId,id=>{if(id&&canInventory.value)inventoryVisible.value=true})
+let generation=0,viewGeneration=0
+const refreshTimer=setInterval(()=>{if(document.visibilityState==='visible'&&!busy.value&&!visible.value&&!advanced.value&&!inventoryVisible.value)load()},60000)
+onBeforeUnmount(()=>{clearInterval(refreshTimer);generation++;viewGeneration++})
+const types=['订单价格审批','确认订单改价','退货审核','退款授权','授信例外审批'],statuses=['审批中','已通过','已执行','已驳回','已撤回','已失效']
+const filtered=computed(()=>rows.value.filter(r=>(!onlyOverdue.value||r.overdue)&&(!onlyEscalated.value||r.escalated)&&(!type.value||r.type===type.value)&&(!status.value||r.status===status.value)&&(!keyword.value||[r.title,r.order_no,r.customer_name,r.applicant].some(s=>String(s||'').includes(keyword.value)))))
+const paged=computed(()=>filtered.value.slice((page.value-1)*12,page.value*12))
+const snapshot=computed(()=>{try{return typeof detail.value?.snapshot==='string'?JSON.parse(detail.value.snapshot):detail.value?.snapshot}catch{return null}})
+const money=v=>v===null||v===undefined?'—':'¥'+Number(v).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})
+const time=v=>v?String(v).replace('T',' ').substring(0,19):'—'
+const waiting=v=>{const n=Math.max(0,Date.now()-new Date(v).getTime());return n>=86400000?Math.floor(n/86400000)+'天':Math.floor(n/3600000)+'小时'}
+const statusType=s=>s==='已通过'||s==='已执行'?'success':s==='已驳回'?'danger':s==='审批中'?'warning':'info'
+async function load(){const seq=++generation;loading.value=true;error.value='';rows.value=[];try{const r=await request.get('/approvals',{params:{tab:tab.value},silent:true});if(seq===generation)rows.value=r.data}catch(e){if(seq===generation)error.value=e.response?.data?.message||'审批列表加载失败，请重试'}finally{if(seq===generation)loading.value=false}}
+async function view(id){const seq=++viewGeneration;detail.value=null;opinion.value='';assignee.value=undefined;try{const result=await request.get('/approvals/'+id);if(seq!==viewGeneration)return;detail.value=result.data;visible.value=true}catch{if(seq===viewGeneration)visible.value=false}}
+async function decide(pass){if(!opinion.value.trim())return ElMessage.warning('请填写审批意见');try{await ElMessageBox.confirm(pass?'确认按申请快照批准当前节点？全部节点通过后业务才会生效；中间节点通过只流转到下一级。':'确认驳回该申请？','确认审批')}catch{return}busy.value=true;try{const r=await request.post('/approvals/'+detail.value.id+'/approve',{pass,reason:opinion.value,expectedStep:detail.value.current_step??undefined});detail.value=r.data;ElMessage[r.data.status==='已失效'?'warning':'success'](r.data.status==='已失效'?'业务内容已变化，申请失效，请重新提交':r.data.status==='审批中'?'本级已通过，等待下一级审批':'审批结果及业务处理已保存');await load()}finally{busy.value=false}}
+async function note(title){try{const {value}=await ElMessageBox.prompt('请填写原因',title,{inputType:'textarea',inputValidator:v=>!!v?.trim()&&v.length<=700||'请填写700字以内的原因'});return value.trim()}catch{return null}}
+async function withdraw(row){const reason=await note('撤回尚未处理的申请');if(!reason)return;busy.value=true;try{await request.post('/approvals/'+row.id+'/withdraw',{reason});ElMessage.success('申请已撤回');if(detail.value?.id===row.id)await view(row.id);await load()}finally{busy.value=false}}
+async function resubmit(){const reason=await note('重新提交退款授权');if(!reason)return;busy.value=true;try{const r=await request.post('/approvals/'+detail.value.id+'/resubmit',{reason});await view(r.data.id);await load()}finally{busy.value=false}}
+async function assign(){const reason=await note('调整审批人并保留转交原因');if(!reason)return;busy.value=true;try{await request.post('/approvals/'+detail.value.id+'/assign',{employeeId:assignee.value,reason});await view(detail.value.id);await load()}finally{busy.value=false}}
+function openBusiness(){router.push({path:'/order/sales',query:{orderId:detail.value.order_id,tab:['RETURN','REFUND'].includes(detail.value.business_type)?'returns':'prices',...(['RETURN','REFUND'].includes(detail.value.business_type)?{returnId:detail.value.reference_id}:{})}})}
+async function remind(){const reason=await note('催办当前节点');if(!reason)return;busy.value=true;try{await request.post('/approvals/'+detail.value.id+'/remind',{reason});await view(detail.value.id);await load();ElMessage.success('催办已记录，待办将显示催办提示')}finally{busy.value=false}}
+async function assignNode(row,employeeId){const reason=await note('调整第'+row.sequence_no+'级审批人');if(!reason)return;busy.value=true;try{await request.post('/approvals/'+detail.value.id+'/steps/'+row.sequence_no+'/assign',{employeeId,reason});await view(detail.value.id);await load()}finally{busy.value=false}}
+watch([keyword,type,status,onlyOverdue,onlyEscalated],()=>page.value=1)
+watch(tab,()=>page.value=1)
+watch(()=>route.query.approvalId,id=>{if(/^[1-9][0-9]*$/.test(String(id||'')))view(id)})
+onMounted(async()=>{if(route.query.inventoryId&&canInventory.value)inventoryVisible.value=true;await load();if(/^[1-9][0-9]*$/.test(String(route.query.approvalId||'')))await view(route.query.approvalId)})
 </script>
-
 <style scoped>
-.toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-.pager { margin-top: 16px; justify-content: flex-end; }
+header,.heading,.filters,.assign{display:flex;align-items:center;gap:15px;flex-wrap:wrap}header{margin-bottom:24px}header>div{flex:1}h1{font-size:28px;margin:0 0 12px}header p,.muted{color:#8592a6}.panel{margin-top:22px;background:white;padding:24px;border:1px solid #e5eaf1;border-radius:12px}.filters{margin:15px 0 22px}.filters .el-input{width:350px}.filters .el-select{width:180px}.filters span{margin-left:auto;color:#8592a6}.muted{font-size:13px;margin-top:8px}.heading h2{font-size:20px}h3{margin-top:25px}.el-pagination{justify-content:flex-end;margin-top:22px}.assign{margin-top:20px}.el-descriptions{margin:18px 0}
 </style>

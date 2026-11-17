@@ -8,6 +8,8 @@ import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import App from './App.vue'
 import router from './router'
 import './styles/index.css'
+import './styles/business.css'
+import { useUserStore } from '@/store/user'
 
 const app = createApp(App)
 
@@ -17,6 +19,10 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
 }
 
 app.use(createPinia())
+window.addEventListener('crm:unauthorized', () => {
+  useUserStore().resetState()
+  if (router.currentRoute.value.path !== '/login') router.replace('/login')
+})
 app.use(router)
 app.use(ElementPlus, { locale: zhCn })
 

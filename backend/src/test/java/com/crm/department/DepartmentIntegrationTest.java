@@ -22,6 +22,25 @@ class DepartmentIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean com.crm.auth.AuthInterceptor auth;
+    @org.junit.jupiter.api.BeforeEach
+    void allowTestRequests() throws Exception {
+        org.mockito.Mockito.when(auth.preHandle(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any())).thenReturn(true);
+    }
+
+    @Test
+    void managerDetailsUseEmployeeIdAndReflectUpdatedName() {
+        String no=code();
+        jdbc.update("INSERT INTO sys_employee(employee_no,username,password_hash,name,position,mobile) VALUES(?,?,?,?,?,?)",no,no,"test-only","同名负责人","部门主管","13800138000");
+        Long employeeId=jdbc.queryForObject("SELECT id FROM sys_employee WHERE employee_no=?",Long.class,no);
+        var department=service.create(new DepartmentRequest(null,"负责人测试部门","伪造姓名",employeeId));
+        assertEquals("同名负责人",department.getManager());
+        assertEquals(employeeId,department.getManagerId());
+        assertEquals("部门主管",service.managerInfo(department.getId()).position());
+        assertEquals("13800138000",service.managerInfo(department.getId()).phone());
+        jdbc.update("UPDATE sys_employee SET name=? WHERE id=?","新姓名",employeeId);
+        assertEquals("新姓名",service.managerInfo(department.getId()).name());
+    }
 
     private DepartmentRequest request(Long parentId, String code) {
         return new DepartmentRequest(parentId, code, "测试负责人");

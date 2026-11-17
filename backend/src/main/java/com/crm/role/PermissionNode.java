@@ -11,7 +11,9 @@ public class PermissionNode {
     private Long parentId;
     private String name;
     private String code;
+    private String icon;
     private Integer type;
     private Integer sortOrder;
+    private Integer status;
     private List<PermissionNode> children;
 }

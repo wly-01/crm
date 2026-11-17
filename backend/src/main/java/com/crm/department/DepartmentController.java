@@ -11,6 +11,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class DepartmentController {
     private final DepartmentService service;
+    @GetMapping("/{id}/manager")
+    public ApiResponse<DepartmentMapper.ManagerInfo> manager(@PathVariable Long id) {
+        return ApiResponse.ok(service.managerInfo(id));
+    }
 
     @GetMapping
     public ApiResponse<List<Department>> tree(@RequestParam(required = false) String keyword) {

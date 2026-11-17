@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS sys_employee (
   employee_no VARCHAR(64) NOT NULL,
   username VARCHAR(64) NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
+  avatar MEDIUMTEXT NULL COMMENT '缩放后的PNG头像data URI',
   name VARCHAR(100) NOT NULL,
   department_id BIGINT UNSIGNED NULL,
   mobile VARCHAR(32) NULL,

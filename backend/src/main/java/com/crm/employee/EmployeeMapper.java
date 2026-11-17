@@ -6,6 +6,9 @@ import java.util.List;
 
 @Mapper
 public interface EmployeeMapper {
+    @Update("UPDATE crm_lead SET owner_id=NULL,owner_name=NULL,in_pool=1,enter_pool_time=NOW(),pool_reason='销售离职释放，急需尽快分配' WHERE owner_id=#{id} AND in_pool=0 AND status<>'已转化'")
+    void releaseLeads(Long id);
+
 
     @Select("SELECT * FROM v_employee_page ORDER BY id DESC")
     List<Employee> findAll();
@@ -39,7 +42,7 @@ public interface EmployeeMapper {
     void insert(EmployeeEntity e);
 
     @Update("""
-        UPDATE sys_employee SET name=#{name}, department_id=#{departmentId},
+        UPDATE sys_employee SET employee_no=#{employeeNo}, name=#{name}, department_id=#{departmentId},
             mobile=#{mobile}, username=#{username}, email=#{email}, position=#{position},
             wechat=#{wechat}, birth=#{birth}, gender=#{gender}, remark=#{remark},
             status=#{accountStatus}
@@ -49,6 +52,9 @@ public interface EmployeeMapper {
 
     @Update("UPDATE sys_employee SET password_hash=#{passwordHash} WHERE id=#{id}")
     void updatePassword(Long id, String passwordHash);
+
+    @Insert("INSERT INTO sys_password_reset_event(employee_id,operator_id,reason) VALUES(#{employeeId},#{operatorId},#{reason})")
+    void recordPasswordReset(Long employeeId, Long operatorId, String reason);
 
     @Insert("INSERT INTO sys_employee_role(employee_id, role_id) VALUES(#{employeeId}, #{roleId})")
     void insertRole(Long employeeId, Long roleId);

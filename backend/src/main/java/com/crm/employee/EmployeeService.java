@@ -13,6 +13,22 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class EmployeeService {
     private final EmployeeMapper mapper;
+    @Transactional
+    public void resetPassword(Long id, String password, String reason) {
+        requireAdmin();
+        detail(id);
+        if (password == null || password.isBlank() || password.length() < 6 || password.length() > 20)
+            throw new BusinessException("密码长度需在6-20位之间");
+        if (reason == null || reason.isBlank() || reason.length() > 500)
+            throw new BusinessException("请填写身份核实及重置原因，不超过500字");
+        mapper.updatePassword(id, PasswordUtil.encode(password));
+        mapper.recordPasswordReset(id, com.crm.auth.LoginContext.get().getEmployeeId(), reason.trim());
+    }
+    private final com.crm.auth.AuthMapper authMapper;
+    private void requireAdmin() {
+        if (authMapper.isSuperAdmin(com.crm.auth.LoginContext.get().getEmployeeId())==0)
+            throw new BusinessException("仅超级管理员可维护员工资料");
+    }
 
     public List<Employee> list() {
         List<Employee> employees = mapper.findAll();
@@ -29,6 +45,7 @@ public class EmployeeService {
 
     @Transactional
     public Employee create(EmployeeRequest request) {
+        requireAdmin();
         if (request.password() == null || request.password().isBlank()) {
             throw new BusinessException("新增员工请设置初始密码");
         }
@@ -55,13 +72,18 @@ public class EmployeeService {
 
     @Transactional
     public Employee update(Long id, EmployeeRequest request) {
+        requireAdmin();
+        var existing=detail(id);
         EmployeeEntity e = new EmployeeEntity();
         e.setId(id);
+        String employeeNo=request.employeeNo()==null || request.employeeNo().isBlank() ? existing.getEmployeeNo() : request.employeeNo().trim();
+        e.setEmployeeNo(employeeNo);
         mapper.findById(id); // 校验存在
         fill(e, request);
         // 编辑时保留原 employee_no 和 username 的唯一性：username 随手机号变化
         e.setUsername(phoneOrUsername(request));
         mapper.update(e);
+        if(e.getAccountStatus()!=1) mapper.releaseLeads(id);
 
         if (request.password() != null && !request.password().isBlank()) {
             if (request.password().length() < 6 || request.password().length() > 20) {
@@ -77,7 +99,9 @@ public class EmployeeService {
 
     @Transactional
     public void delete(Long id) {
+        requireAdmin();
         mapper.findById(id);
+        mapper.releaseLeads(id);
         mapper.deleteRoles(id);
         mapper.delete(id);
     }
