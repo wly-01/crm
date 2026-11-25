@@ -10,6 +10,7 @@ import java.time.*;
 @Service @RequiredArgsConstructor
 public class CustomerWorkspaceService {
  private final CustomerWorkspaceMapper db;private final com.crm.auth.DataScope scope;private final BusinessAccess access;
+ private final FollowService followRecords;
  private Long number(Object value){return value==null?null:((Number)value).longValue();}
  private boolean manager(){return access.admin() || access.roleCodes().stream().anyMatch(r->List.of("ROLE_OPERATOR","ROLE_SALES_MANAGER","ROLE_SALES_DIRECTOR").contains(r));}
  private Map<String,Object> customer(Long id){var c=db.customer(id);if(c==null || !scope.readCustomer(number(c.get("owner_id"))))throw new BusinessException("客户不存在或超出数据权限范围");return c;}
@@ -26,13 +27,15 @@ public class CustomerWorkspaceService {
   return Map.of("today",today.toString(),"reminders",rows,"contacts",db.contactReminders().stream().filter(c->scope.readCustomer(number(c.get("owner_id")))).toList());
  }
  private Map<String,Object> scopedPlan(Map<String,Object> source){var p=new HashMap<>(source);Long cid=number(p.get("customer_id"));var ids=db.orders(cid).stream().filter(o->scope.readOrder(number(o.get("owner_id")))).map(o->number(o.get("id"))).toList();var product=db.purchased(cid,ids).stream().filter(i->Objects.equals(number(i.get("product_id")),number(p.get("product_id")))).findFirst().orElse(null);LocalDate last=product==null || product.get("last_purchase")==null?null:LocalDate.parse(product.get("last_purchase").toString().substring(0,10));LocalDate due=LocalDate.parse(p.get("first_due_date").toString().substring(0,10));if(last!=null && last.plusDays(number(p.get("cycle_days"))).isAfter(due))due=last.plusDays(number(p.get("cycle_days")));if(p.get("snooze_until")!=null){LocalDate snooze=LocalDate.parse(p.get("snooze_until").toString().substring(0,10));if(snooze.isAfter(due))due=snooze;}p.put("last_purchase",last);p.put("due_date",due);return p;}
- public record FollowRequest(String method,String content,LocalDateTime nextContactAt) {}
+ public record FollowRequest(String method,String content,LocalDateTime nextContactAt,String contactPerson,LocalDateTime followTime,String result) {
+  public FollowRequest(String method,String content,LocalDateTime nextContactAt){this(method,content,nextContactAt,null,null,null);}
+ }
  @Transactional public void follow(Long id,FollowRequest r){
   var c=writable(id);
   if(r.method()==null || !List.of("电话沟通","微信沟通","上门拜访","线上会议","邮件沟通").contains(r.method()))throw new BusinessException("请选择跟进方式");
   if(r.content()==null || r.content().isBlank() || r.content().length()>2000)throw new BusinessException("跟进内容不能为空且最多2000字");
   if(r.nextContactAt()!=null && !r.nextContactAt().isAfter(LocalDateTime.now()))throw new BusinessException("下次联系时间必须晚于当前时间");
-  insertFollow(c,r.method(),r.content().trim(),r.nextContactAt());
+  followRecords.create(new com.crm.customer.FollowRequest(id,r.method(),r.content(),null,r.contactPerson(),r.followTime(),r.result(),r.nextContactAt()));
  }
  private void insertFollow(Map<String,Object> c,String method,String content,LocalDateTime next){var row=new HashMap<String,Object>();row.put("customerId",c.get("id"));row.put("customerName",c.get("name"));row.put("method",method);row.put("content",content);row.put("ownerId",access.employeeId());row.put("ownerName",db.employeeName(access.employeeId()));row.put("nextContactAt",next);db.follow(row);if(!"提醒调整".equals(method))db.touch(number(c.get("id")));}
  public record PlanRequest(Long productId,Integer cycleDays,LocalDate firstDueDate,boolean enabled,String remark) {}

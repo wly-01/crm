@@ -16,14 +16,14 @@ public interface CustomerMapper {
     @Select("""
         SELECT id, name, industry, level, contact, phone, owner_id AS ownerId,
                owner_name AS ownerName, in_pool AS inPool,
-               DATE_FORMAT(enter_pool_time,'%Y-%m-%d %H:%i') AS enterPoolTime,
+               DATE_FORMAT(enter_pool_time,'%Y-%m-%d %H:%i:%s') AS enterPoolTime,
                pool_reason AS poolReason,
-               DATE_FORMAT(last_follow_time,'%Y-%m-%d %H:%i') AS lastFollow,
+               DATE_FORMAT(last_follow_time,'%Y-%m-%d %H:%i:%s') AS lastFollow,
                remark,vip,
                (SELECT COALESCE(SUM(o.net_amount),0) FROM crm_order_financial o WHERE o.customer_id=crm_customer.id AND o.status='已确认') AS purchaseAmount,
                (SELECT COUNT(*) FROM crm_sales_order o WHERE o.customer_id=crm_customer.id AND o.status='已确认') AS purchaseCount,
                (SELECT DATE_FORMAT(MAX(o.confirmed_at),'%Y-%m-%d') FROM crm_sales_order o WHERE o.customer_id=crm_customer.id AND o.status='已确认') AS lastPurchase,
-               DATE_FORMAT(created_at,'%Y-%m-%d %H:%i') AS createTime
+               DATE_FORMAT(created_at,'%Y-%m-%d %H:%i:%s') AS createTime
         FROM crm_customer WHERE in_pool=0 ORDER BY id DESC
         """)
     List<Customer> findAll();
@@ -31,14 +31,14 @@ public interface CustomerMapper {
     @Select("""
         SELECT id, name, industry, level, contact, phone, owner_id AS ownerId,
                owner_name AS ownerName, in_pool AS inPool,
-               DATE_FORMAT(enter_pool_time,'%Y-%m-%d %H:%i') AS enterPoolTime,
+               DATE_FORMAT(enter_pool_time,'%Y-%m-%d %H:%i:%s') AS enterPoolTime,
                pool_reason AS poolReason,
-               DATE_FORMAT(last_follow_time,'%Y-%m-%d %H:%i') AS lastFollow,
+               DATE_FORMAT(last_follow_time,'%Y-%m-%d %H:%i:%s') AS lastFollow,
                remark,vip,
                (SELECT COALESCE(SUM(o.net_amount),0) FROM crm_order_financial o WHERE o.customer_id=crm_customer.id AND o.status='已确认') AS purchaseAmount,
                (SELECT COUNT(*) FROM crm_sales_order o WHERE o.customer_id=crm_customer.id AND o.status='已确认') AS purchaseCount,
                (SELECT DATE_FORMAT(MAX(o.confirmed_at),'%Y-%m-%d') FROM crm_sales_order o WHERE o.customer_id=crm_customer.id AND o.status='已确认') AS lastPurchase,
-               DATE_FORMAT(created_at,'%Y-%m-%d %H:%i') AS createTime
+               DATE_FORMAT(created_at,'%Y-%m-%d %H:%i:%s') AS createTime
         FROM crm_customer WHERE in_pool=1 ORDER BY enter_pool_time DESC
         """)
     List<Customer> findPool();
@@ -46,14 +46,14 @@ public interface CustomerMapper {
     @Select("""
         SELECT id, name, industry, level, contact, phone, owner_id AS ownerId,
                owner_name AS ownerName, in_pool AS inPool,
-               DATE_FORMAT(enter_pool_time,'%Y-%m-%d %H:%i') AS enterPoolTime,
+               DATE_FORMAT(enter_pool_time,'%Y-%m-%d %H:%i:%s') AS enterPoolTime,
                pool_reason AS poolReason,
-               DATE_FORMAT(last_follow_time,'%Y-%m-%d %H:%i') AS lastFollow,
+               DATE_FORMAT(last_follow_time,'%Y-%m-%d %H:%i:%s') AS lastFollow,
                remark,vip,
                (SELECT COALESCE(SUM(o.net_amount),0) FROM crm_order_financial o WHERE o.customer_id=crm_customer.id AND o.status='已确认') AS purchaseAmount,
                (SELECT COUNT(*) FROM crm_sales_order o WHERE o.customer_id=crm_customer.id AND o.status='已确认') AS purchaseCount,
                (SELECT DATE_FORMAT(MAX(o.confirmed_at),'%Y-%m-%d') FROM crm_sales_order o WHERE o.customer_id=crm_customer.id AND o.status='已确认') AS lastPurchase,
-               DATE_FORMAT(created_at,'%Y-%m-%d %H:%i') AS createTime
+               DATE_FORMAT(created_at,'%Y-%m-%d %H:%i:%s') AS createTime
         FROM crm_customer WHERE id = #{id}
         """)
     Customer findById(Long id);

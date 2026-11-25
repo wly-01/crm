@@ -8,13 +8,14 @@
   </el-table>
   <el-dialog v-model="visible" title="库存调整申请详情" width="800px" append-to-body :close-on-click-modal="false">
    <template v-if="detail"><el-descriptions :column="2" border><el-descriptions-item label="申请编号">#{{detail.id}}</el-descriptions-item><el-descriptions-item label="产品">{{detail.product_name}}</el-descriptions-item><el-descriptions-item label="类型 / 状态">{{detail.action}} / {{detail.status}}</el-descriptions-item><el-descriptions-item label="账面 → 申请库存">{{detail.stock_before??'未登记'}} → {{detail.stock_after}}</el-descriptions-item><el-descriptions-item label="提交时订单占用">{{detail.reserved_before}}</el-descriptions-item><el-descriptions-item label="申请人">{{detail.applicant_name}}</el-descriptions-item><el-descriptions-item label="指定审批人">{{detail.approver_name}}</el-descriptions-item><el-descriptions-item label="实际处理人">{{detail.reviewer_name||'—'}}</el-descriptions-item><el-descriptions-item label="申请原因" :span="2">{{detail.reason}}</el-descriptions-item><el-descriptions-item label="审核意见" :span="2">{{detail.opinion||'—'}}</el-descriptions-item></el-descriptions>
-    <h3>处理记录</h3><el-timeline><el-timeline-item v-for="event in detail.events" :key="event.id" :timestamp="String(event.created_at).replace('T',' ')">{{event.action}} · {{event.operator_name}}<p>{{event.reason}}</p></el-timeline-item></el-timeline>
+    <h3>处理记录</h3><el-timeline><el-timeline-item v-for="event in detail.events" :key="event.id" :timestamp="formatDateTime(event.created_at)">{{event.action}} · {{event.operator_name}}<p>{{event.reason}}</p></el-timeline-item></el-timeline>
     <el-input v-if="detail.canReview" v-model="opinion" type="textarea" maxlength="450" show-word-limit placeholder="请填写审核依据或驳回原因"/>
    </template><template #footer><el-button @click="visible=false">关闭</el-button><template v-if="detail?.canReview"><el-button type="danger" :loading="busy" @click="decide(false)">驳回</el-button><el-button type="primary" :loading="busy" @click="decide(true)">批准并更新库存</el-button></template></template>
   </el-dialog>
  </div>
 </template>
 <script setup>
+import {formatDateTime} from '@/utils/date-time'
 import {ref,computed,onMounted,watch} from 'vue'
 import {ElMessage,ElMessageBox} from 'element-plus'
 import request from '@/utils/request'

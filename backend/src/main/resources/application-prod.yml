@@ -1,0 +1,4 @@
+# Production startup requires an independent secret (at least 32 ASCII characters).
+crm:
+  jwt:
+    secret: ${CRM_JWT_SECRET}

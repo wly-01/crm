@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>慕安CRM系统功能与使用说明</title>
+<style>
+:root{--ink:#202834;--muted:#66717f;--line:#dfe5eb;--accent:#265d8a}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:#f2f5f8;color:var(--ink);font:15px/1.9 "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}
+.toolbar{background:#fff;border-bottom:1px solid var(--line);padding:12px 28px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.toolbar span{font-size:13px;color:var(--muted)}button{border:1px solid #ccd5df;background:#fff;padding:8px 16px;border-radius:6px;color:var(--ink);cursor:pointer;font:inherit;font-size:13px}
+button:hover{background:#eff4f8}.layout{max-width:1420px;margin:30px auto;display:grid;grid-template-columns:264px minmax(0,1fr);gap:24px;padding:0 24px}
+aside{position:sticky;top:18px;height:calc(100vh - 36px);overflow-y:auto;background:#fff;border:1px solid var(--line);border-radius:8px;padding:20px 14px}
+aside h2{font-size:16px;margin:0 8px 12px;color:#000}aside input{width:100%;border:1px solid var(--line);border-radius:5px;padding:9px;font:inherit;font-size:12px;margin-bottom:12px}
+nav a{display:block;font-size:12px;line-height:1.6;padding:7px 9px;text-decoration:none;color:#455465;border-radius:4px;overflow-wrap:anywhere}nav a[hidden]{display:none}nav a:hover,nav a.current{background:#eaf2fa;color:var(--accent)}nav .level-3{padding-left:22px;font-size:11px;color:#728093}
+main{background:#fff;border:1px solid var(--line);border-radius:8px;padding:44px 50px 60px;min-width:0}
+h1,h2,h3{color:#000;font-weight:650;line-height:1.5;break-after:avoid}h1{font-size:30px;margin:0 0 14px;letter-spacing:.2px}h2{font-size:23px;margin:44px 0 18px}h3{font-size:17px;margin:28px 0 12px}p{margin:12px 0;text-align:justify;overflow-wrap:anywhere}.metadata{font-size:12px;color:var(--muted);line-height:1.9;margin-bottom:24px}
+.table-wrap{width:100%;overflow-x:auto;margin:18px 0}table{border-collapse:collapse;width:100%;font-size:13px;line-height:1.8;table-layout:fixed}th,td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#edf2f7;color:#000;font-weight:650}tr:nth-child(even) td{background:#fafbfd}table th:first-child{width:24%}table th:last-child{width:auto}
+code{font-family:Consolas,"Microsoft YaHei",monospace;font-size:.9em;color:#254a68;background:#f1f5f8;padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}pre{margin:18px 0;background:#f5f7fa;border:1px solid var(--line);border-radius:6px;padding:18px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9;font-size:13px}pre code{padding:0;background:none;color:#243c52}ol{padding-left:24px}li{padding:4px 0 4px 4px;overflow-wrap:anywhere}.foot{margin-top:40px;color:var(--muted);font-size:12px}
+@media(max-width:1050px){.layout{grid-template-columns:210px minmax(0,1fr);padding:0 12px;gap:14px}main{padding:30px 28px}h1{font-size:26px}}
+@media(max-width:760px){.layout{display:block;margin:16px auto}aside{position:static;height:auto;max-height:260px;margin-bottom:16px}main{padding:24px 20px}h1{font-size:24px}h2{font-size:21px}table{font-size:12px}.toolbar{padding:12px;flex-wrap:wrap}}
+@page{size:A4;margin:18mm 17mm}
+@media print{html{scroll-behavior:auto}body{background:#fff;color:#000;font-size:10.5pt;line-height:1.7}.toolbar,aside{display:none!important}.layout{display:block;margin:0;padding:0;max-width:none}main{border:0;border-radius:0;margin:0;padding:0}h1{font-size:23pt}h2{font-size:16pt;margin:22pt 0 11pt}h3{font-size:12pt;margin:15pt 0 8pt}p{orphans:3;widows:3;margin:7pt 0}.metadata{font-size:9pt}.table-wrap{overflow:visible;margin:10pt 0}table{font-size:9pt;line-height:1.6}th,td{padding:6pt 7pt;border-color:#bbc4ce}thead{display:table-header-group}tr{break-inside:avoid}code{color:#000;background:none}pre{font-size:9pt;padding:10pt;break-inside:avoid;border-color:#bbc4ce}.foot{font-size:8pt}}
+</style></head><body>
+<header class="toolbar"><span>项目说明书　适用截至060号迁移的当前实现</span><div><button onclick="window.print()">打印或保存为PDF</button> <button onclick="window.scrollTo({top:0,behavior:'smooth'})">返回顶部</button></div></header>
+<div class="layout"><aside><h2>内容导航</h2><input aria-label="搜索章节" placeholder="搜索章节名称" oninput="filterSections(this.value)"><nav><a class="level-2" href="#section-0">一 系统定位与功能边界</a><a class="level-3" href="#section-1">1.1 解决的业务问题</a><a class="level-3" href="#section-2">1.2 已实现的范围</a><a class="level-3" href="#section-3">1.3 使用边界</a><a class="level-2" href="#section-4">二 系统结构与访问方式</a><a class="level-3" href="#section-5">2.1 技术结构</a><a class="level-3" href="#section-6">2.2 项目目录</a><a class="level-2" href="#section-7">三 登录与个人信息</a><a class="level-3" href="#section-8">3.1 登录操作</a><a class="level-3" href="#section-9">3.2 个人资料与会话</a><a class="level-2" href="#section-10">四 角色分工与数据权限</a><a class="level-3" href="#section-11">4.1 典型角色职责</a><a class="level-3" href="#section-12">4.2 权限的四个层次</a><a class="level-3" href="#section-13">4.3 管理员与独立审批</a><a class="level-2" href="#section-14">五 导航与页面入口</a><a class="level-2" href="#section-15">六 标准业务全流程</a><a class="level-3" href="#section-16">6.1 主流程</a><a class="level-3" href="#section-17">6.2 售后分支</a><a class="level-3" href="#section-18">6.3 哪一步改变业务数据</a><a class="level-2" href="#section-19">七 线索获取与客户转化</a><a class="level-3" href="#section-20">7.1 新增与分配</a><a class="level-3" href="#section-21">7.2 线索阶段跟进</a><a class="level-3" href="#section-22">7.3 转客户及历史继承</a><a class="level-2" href="#section-23">八 客户档案与持续经营</a><a class="level-3" href="#section-24">8.1 客户与联系人</a><a class="level-3" href="#section-25">8.2 跟进记录字段</a><a class="level-3" href="#section-26">8.3 复购计划</a><a class="level-2" href="#section-27">九 客户历史成交价格</a><a class="level-2" href="#section-28">十 产品档案与定价政策</a><a class="level-3" href="#section-29">10.1 产品基础资料</a><a class="level-3" href="#section-30">10.2 促销与套餐</a><a class="level-3" href="#section-31">10.3 客户VIP</a><a class="level-3" href="#section-32">10.4 金额计算</a><a class="level-2" href="#section-33">十一 报价单及报价审批</a><a class="level-3" href="#section-34">11.1 创建报价</a><a class="level-3" href="#section-35">11.2 报价状态</a><a class="level-3" href="#section-36">11.3 版本与审批轮次</a><a class="level-3" href="#section-37">11.4 审批转交与历史</a><a class="level-3" href="#section-38">11.5 客户确认与转订单</a><a class="level-2" href="#section-39">十二 合同审批与订单关联</a><a class="level-3" href="#section-40">12.1 合同独立管理</a><a class="level-3" href="#section-41">12.2 关联规则</a><a class="level-2" href="#section-42">十三 销售订单生命周期</a><a class="level-3" href="#section-43">13.1 草稿与确认</a><a class="level-3" href="#section-44">13.2 特殊价格与确认后改价</a><a class="level-3" href="#section-45">13.3 取消与状态限制</a><a class="level-2" href="#section-46">十四 仓储发货与签收</a><a class="level-3" href="#section-47">14.1 库存三个数量</a><a class="level-3" href="#section-48">14.2 分批发货</a><a class="level-3" href="#section-49">14.3 操作按钮与签收</a><a class="level-2" href="#section-50">十五 库存维护与调整</a><a class="level-2" href="#section-51">十六 回款与应收管理</a><a class="level-3" href="#section-52">16.1 逐笔回款</a><a class="level-3" href="#section-53">16.2 统一金额口径</a><a class="level-3" href="#section-54">16.3 历史合同回款</a><a class="level-2" href="#section-55">十七 授信与账期</a><a class="level-2" href="#section-56">十八 售后工单与退货申请</a><a class="level-3" href="#section-57">18.1 工单处理</a><a class="level-3" href="#section-58">18.2 发起退货</a><a class="level-3" href="#section-59">18.3 历次记录与权限</a><a class="level-2" href="#section-60">十九 退货验收及版本冲突</a><a class="level-3" href="#section-61">19.1 数量含义</a><a class="level-3" href="#section-62">19.2 暂存与正常完成</a><a class="level-3" href="#section-63">19.3 多人同时操作</a><a class="level-2" href="#section-64">二十 退货差异结案</a><a class="level-3" href="#section-65">20.1 适用情形</a><a class="level-3" href="#section-66">20.2 操作步骤</a><a class="level-3" href="#section-67">20.3 审批与执行</a><a class="level-3" href="#section-68">20.4 差异金额示例</a><a class="level-2" href="#section-69">二十一 退款授权与财务结算</a><a class="level-2" href="#section-70">二十二 审批规则与站内待办</a><a class="level-3" href="#section-71">22.1 审批类型</a><a class="level-3" href="#section-72">22.2 规则与代办</a><a class="level-3" href="#section-73">22.3 待办与超时</a><a class="level-2" href="#section-74">二十三 附件与操作证据</a><a class="level-2" href="#section-75">二十四 工作台 目标与分析</a><a class="level-2" href="#section-76">二十五 组织 员工与权限维护</a><a class="level-2" href="#section-77">二十六 分页 时间与操作反馈</a><a class="level-2" href="#section-78">二十七 核心数据关系与接口</a><a class="level-3" href="#section-79">27.1 主要数据对象</a><a class="level-3" href="#section-80">27.2 关键接口分组</a><a class="level-3" href="#section-81">27.3 需要重点保留的请求字段</a><a class="level-2" href="#section-82">二十八 部署与升级</a><a class="level-3" href="#section-83">28.1 环境与配置</a><a class="level-3" href="#section-84">28.2 数据库升级原则</a><a class="level-3" href="#section-85">28.3 本地启动与构建</a><a class="level-2" href="#section-86">二十九 完整流程测试方案</a><a class="level-3" href="#section-87">29.1 测试准备</a><a class="level-3" href="#section-88">29.2 主流程验收</a><a class="level-3" href="#section-89">29.3 售后及差异验收</a><a class="level-3" href="#section-90">29.4 关键异常与并发测试</a><a class="level-2" href="#section-91">三十 常见问题与排查</a><a class="level-2" href="#section-92">三十一 维护原则与后续完善方向</a><a class="level-2" href="#section-93">附录 维护人员核对索引</a></nav></aside>
+<main><h1 id="top">慕安CRM系统功能与使用说明</h1>
+<p class="metadata">版本 1.0　编写日期 2026年11月24日　适用范围 当前项目代码及截至060号迁移的功能</p>
+<p>本系统面向酒店、民宿用品供应业务，管理从线索获取、客户跟进、报价、合同、销售订单，到库存交付、回款、退货和售后的业务过程。使用者可以在同一套系统中查看业务关系、执行分工明确的操作，并追溯价格、审批、库存和账务的变化。</p>
+<p>本说明供销售、运营、销售管理人员、企业负责人、仓储、售后、财务和系统维护人员使用。业务操作以当前账号的菜单、角色、数据归属和单据状态为准。文中“审批通过”“确认订单”“发货”“签收”“实际退款”是不同操作，不能相互替代。</p>
+<h2 id="section-0">一 系统定位与功能边界</h2>
+<h3 id="section-1">1.1 解决的业务问题</h3>
+<p>系统将客户需求和后续交易串联起来：线索转为客户时保留沟通历史；报价经领导审核、客户确认后转为订单；订单确认时锁定价格并占用库存；发货时真正出库；回款及退款按逐笔凭证登记；售后问题和历次退货申请保留在工单中。</p>
+<p>业务人员不需要凭记忆寻找客户上次价格，管理人员也不需要仅凭聊天记录判断某笔业务是否审批、是否发货、是否收款。相关页面提供原单据跳转、历史快照和处理记录，便于核对。</p>
+<h3 id="section-2">1.2 已实现的范围</h3>
+<div class="table-wrap"><table><thead><tr><th>业务领域</th><th>主要能力</th></tr></thead><tbody><tr><td>获客与客户经营</td><td>销售线索、线索池、分配和交接、客户转化、公海客户、联系人、跟进记录、下次联系、复购计划</td></tr><tr><td>报价与销售</td><td>报价版本、独立报价审批、审批转交、客户接受或拒绝、来源报价转单、销售订单、合同关联、客户历史成交价</td></tr><tr><td>定价与政策</td><td>产品售价、客户VIP、促销、套餐、订单计价、特殊价格审批、确认后改价审批</td></tr><tr><td>合同</td><td>合同资料、附件、独立合同审批、签署状态、合同关联订单与执行汇总</td></tr><tr><td>库存与交付</td><td>库存占用、分批发货、签收、库存流水、预警线、库存盘点及报损调整审批</td></tr><tr><td>账务与风险</td><td>订单应收、逐笔回款、凭证作废、历史合同回款核实关联、退款与冲欠款、授信及账期、授信例外审批</td></tr><tr><td>售后</td><td>工单受理、分派、进度记录、退货申请、驳回后重提、实收验收、退货差异结案、客户确认与结案</td></tr><tr><td>管理与分析</td><td>工作台、待办、业务目标、客户分析、跟进分析、销售漏斗、销售与回款分析、明细导出</td></tr><tr><td>组织与安全</td><td>部门、员工、多角色、菜单权限、数据范围、个人资料、密码与登录历史</td></tr></tbody></table></div>
+<h3 id="section-3">1.3 使用边界</h3>
+<p>当前系统由内部员工操作。客户接受报价通过内部人员登记沟通结果实现，不等于外部客户在线签名。合同审批不是电子签章，物流签收由人员核实登记。回款和退款功能记录已经核实的业务结果，不会自动向银行收款、扣款或转账。</p>
+<p>站内待办、逾期及升级提醒用于提示处理，不会因为超时而自动批准业务；当前不能据此认定已经发送短信、邮件或外部通知。后台存在接口或菜单定义，也不代表已经具备完整可用的独立业务页面。自定义菜单若没有对应实现，会显示功能说明占位页。</p>
+<h2 id="section-4">二 系统结构与访问方式</h2>
+<h3 id="section-5">2.1 技术结构</h3>
+<div class="table-wrap"><table><thead><tr><th>层次</th><th>当前采用的技术与职责</th></tr></thead><tbody><tr><td>前端</td><td>Vue 3、Vue Router、Pinia、Element Plus、Axios、Vite；负责表单、菜单、列表、图表和操作反馈</td></tr><tr><td>可视化</td><td>ECharts；用于工作台及经营分析图表</td></tr><tr><td>后端</td><td>Java 17、Spring Boot 3.5.16；通过Controller、Service、Mapper组织接口、业务校验和数据访问</td></tr><tr><td>数据访问</td><td>MyBatis Spring Boot Starter 3.0.5；主要SQL位于Mapper注解及分页查询提供类中</td></tr><tr><td>数据库</td><td>MySQL 8；保存业务单据、权限、审批快照、库存与资金记录</td></tr><tr><td>登录安全</td><td>JWT、BCrypt；密码修改或重置后旧会话凭证失效</td></tr></tbody></table></div>
+<p>浏览器通过HTTP调用后端接口，后端验证登录身份、操作权限、数据范围和业务状态后访问数据库。菜单隐藏只是界面层控制，关键业务仍由服务端校验。修改浏览器里的按钮或提交参数，不能合法绕过库存、金额、角色及状态约束。</p>
+<h3 id="section-6">2.2 项目目录</h3>
+<div class="table-wrap"><table><thead><tr><th>目录或文件</th><th>用途</th></tr></thead><tbody><tr><td><code>frontend/src/views</code></td><td>各业务页面</td></tr><tr><td><code>frontend/src/components</code></td><td>附件、跟进表单、客户价格、来源报价、退货差异结案等共享组件</td></tr><tr><td><code>frontend/src/router/index.js</code></td><td>页面路由及登录访问控制</td></tr><tr><td><code>frontend/src/utils</code></td><td>接口请求、权限、日期时间、分页等工具</td></tr><tr><td><code>backend/src/main/java/com/crm</code></td><td>按业务领域划分的后端实现</td></tr><tr><td><code>backend/src/test/java/com/crm</code></td><td>单元与集成测试</td></tr><tr><td><code>backend/src/main/resources/application.yml</code></td><td>默认连接、端口及业务配置</td></tr><tr><td><code>database/migrations</code></td><td>数据库逐次升级脚本</td></tr><tr><td><code>frontend/dist</code></td><td>前端构建产物</td></tr><tr><td><code>backend/target/crm-backend-0.0.1-SNAPSHOT.jar</code></td><td>后端运行包</td></tr></tbody></table></div>
+<p>开发环境前端默认端口为5173，<code>/api</code>代理到本机8080端口。端口被占用时应以Vite实际输出的地址为准，不能只根据旧浏览器书签判断正在访问哪个项目。生产环境的域名、反向代理及后端端口可以另外配置。</p>
+<h2 id="section-7">三 登录与个人信息</h2>
+<h3 id="section-8">3.1 登录操作</h3>
+<ol><li>打开系统登录页。</li><li>输入员工编号或已绑定手机号，以及密码。</li><li>点击登录，由后端核实账号、密码及当前账号状态。</li><li>登录后根据权限进入工作台、仓储发货、售后工单、待办或个人信息等页面。</li></ol>
+<p>登录页的角色快捷账号只负责填入账号信息，仍须经过真实登录验证。快捷按钮并不会临时授予某个角色，也不会跳过密码校验。</p>
+<h3 id="section-9">3.2 个人资料与会话</h3>
+<p>个人信息页面用于维护允许修改的姓名、手机、邮箱、微信、性别、生日、职务等资料，并查看本人登录历史、修改密码。手机号采用基本格式校验，邮箱填写时需要符合邮箱格式；格式合法并不证明号码或邮箱已实际验证。</p>
+<p>个人修改密码、管理员重置密码或编辑员工密码后，原密码对应的JWT失效，其他浏览器中的旧会话在后续请求时需要重新登录。生产环境应配置稳定的独立签名密钥；开发环境未配置密钥时使用本次进程生成的随机密钥，重启后需要重新登录。</p>
+<p>退出登录主要清除浏览器本地会话。需要让原密码对应的全部会话失效时，应使用密码修改或重置等凭证更新操作，不能将普通退出理解为已实现全局令牌黑名单。</p>
+<h2 id="section-10">四 角色分工与数据权限</h2>
+<h3 id="section-11">4.1 典型角色职责</h3>
+<p>下表描述单一角色的主要分工。实际账号可拥有多个角色，菜单授权也可能调整；最终以后端校验和页面返回的可操作状态为准。</p>
+<div class="table-wrap"><table><thead><tr><th>角色</th><th>编码</th><th>主要职责与限制</th></tr></thead><tbody><tr><td>系统管理员</td><td><code>ROLE_ADMIN</code></td><td>组织、账号、角色、权限和业务规则维护；执行允许的管理处理，并保留操作依据</td></tr><tr><td>企业负责人</td><td><code>ROLE_ENTERPRISE_OWNER</code></td><td>经营查看、跨部门业务查看及适用的领导审批；仓储和售后页面以只读为主，不直接执行收退款或库存调整</td></tr><tr><td>销售总监</td><td><code>ROLE_SALES_DIRECTOR</code></td><td>跨销售部门业务与经营管理、大额或指定节点审批、业务目标；不因总监身份自动获得财务支付和库存调整权限</td></tr><tr><td>销售经理</td><td><code>ROLE_SALES_MANAGER</code></td><td>本人及负责部门范围的客户、订单、目标管理与符合条件的审批</td></tr><tr><td>销售人员</td><td><code>ROLE_SALESPERSON</code></td><td>跟进分配的线索和本人客户、报价、下单及业务申请；兼容部分历史销售角色编码</td></tr><tr><td>运营人员</td><td><code>ROLE_OPERATOR</code></td><td>新增和分配线索、线索池运营及允许的客户和订单资料维护</td></tr><tr><td>订单专员</td><td><code>ROLE_ORDER_SPECIALIST</code></td><td>订单、合同和交付协调，执行角色允许的发货及业务操作</td></tr><tr><td>商品管理员</td><td><code>ROLE_PRODUCT_ADMIN</code></td><td>产品、分类、单位、库存管理及库存调整申请；部分交付操作也可执行</td></tr><tr><td>仓储发货人员</td><td><code>ROLE_WAREHOUSE</code></td><td>分批发货、签收登记、库存概况、退货验收及差异结案申请；使用专门的仓储接口</td></tr><tr><td>财务专员</td><td><code>ROLE_FINANCE</code></td><td>回款、凭证核对、应收、退款授权及结算、授信账期维护等财务职责</td></tr><tr><td>售后人员</td><td><code>ROLE_AFTER_SALES</code></td><td>受理已确认订单工单、处理本人负责工单、申请退货和差异结案、跟踪结算及客户确认</td></tr></tbody></table></div>
+<h3 id="section-12">4.2 权限的四个层次</h3>
+<p>第一层是菜单权限，决定是否出现相应入口。第二层是角色职责，决定账号是否能执行该类操作。第三层是数据范围，决定能否访问这个客户、负责人或工单。第四层是业务状态，决定当前单据是否仍允许操作。</p>
+<p>例如，拥有审批菜单不意味着可以批准任意报价。报价还必须处于有效的待审批状态，当前账号必须是该节点指定且仍符合条件的审批人，不能是申请人，并需要提交正确的内容版本、审批轮次及节点编号。</p>
+<p>销售经理的数据范围与所属、负责部门及其下级部门有关；普通销售通常只维护本人负责的数据。部分岗位可以按职责查看跨部门订单，但不因此获得全部客户维护或财务操作权限。售后人员可以受理可选的已确认订单，工单处理则限制为当前负责人或管理员；创建人转派后可能保留查看能力，但不能继续替当前负责人操作。</p>
+<h3 id="section-13">4.3 管理员与独立审批</h3>
+<p>通用订单审批保留部分管理员特别处理能力，并记录处理依据。不能把这一机制推广到所有审批：报价、合同、库存调整和退货差异结案等流程具有独立性约束；其中退货差异结案明确禁止申请人自审，包括管理员。授信例外也使用规定的独立审批要求。</p>
+<h2 id="section-14">五 导航与页面入口</h2>
+<div class="table-wrap"><table><thead><tr><th>菜单或页面</th><th>路由</th><th>使用目的</th></tr></thead><tbody><tr><td>数据概况</td><td><code>/dashboard/overview</code></td><td>查看经营概况、图表和待办</td></tr><tr><td>待办</td><td><code>/todo</code></td><td>查看当前账号需要处理的业务</td></tr><tr><td>业务目标</td><td><code>/target</code></td><td>查看或维护月度、季度、年度目标</td></tr><tr><td>销售线索</td><td><code>/clue/lead</code></td><td>线索维护、跟进、转客户</td></tr><tr><td>线索池</td><td><code>/clue/pool</code></td><td>待分配及符合规则的池内线索</td></tr><tr><td>客户管理</td><td><code>/customer/list</code></td><td>客户档案及详情入口</td></tr><tr><td>公海客户</td><td><code>/customer/sea</code></td><td>领取或维护公海客户</td></tr><tr><td>联系人</td><td><code>/customer/contact</code></td><td>客户联系人资料</td></tr><tr><td>跟进记录</td><td><code>/customer/follow</code></td><td>线索和客户沟通历史</td></tr><tr><td>产品档案</td><td><code>/product/archive</code></td><td>产品及规格资料</td></tr><tr><td>库存管理</td><td><code>/product/inventory</code></td><td>库存及调整申请</td></tr><tr><td>产品分类与单位</td><td><code>/product/category</code>、<code>/product/unit</code></td><td>产品基础字典</td></tr><tr><td>报价单</td><td><code>/order/quotations</code></td><td>创建、修订、确认及转换报价</td></tr><tr><td>销售订单</td><td><code>/order/sales</code></td><td>订单计价、确认和详情</td></tr><tr><td>优惠与套餐</td><td><code>/order/pricing</code></td><td>促销、套餐及客户VIP</td></tr><tr><td>合同管理</td><td><code>/order/contract</code></td><td>合同资料、附件及关联订单</td></tr><tr><td>回款管理</td><td><code>/order/payment</code></td><td>应收、逐笔回款和历史合同回款</td></tr><tr><td>报价审批</td><td><code>/approval/quotations</code></td><td>独立报价审批及转交</td></tr><tr><td>订单审批</td><td><code>/approval/orders</code></td><td>价格、改价、退货、差异结案、退款授权及授信例外</td></tr><tr><td>合同审批</td><td><code>/approval/contracts</code></td><td>独立合同审批</td></tr><tr><td>仓储发货</td><td><code>/fulfillment</code></td><td>发货、退货验收及库存概况</td></tr><tr><td>售后工单</td><td><code>/aftersales</code></td><td>售后受理及处理过程</td></tr><tr><td>经营分析</td><td><code>/data/customer-analysis</code>等</td><td>客户、跟进、漏斗及回款分析</td></tr><tr><td>组织与权限</td><td><code>/setting/employee</code>等</td><td>员工、部门、角色及菜单权限</td></tr><tr><td>个人信息</td><td><code>/profile</code></td><td>本人资料、密码及登录记录</td></tr></tbody></table></div>
+<p><code>/approval</code>是审批入口路由，会按参数跳转到订单或合同审批。销售总监、企业负责人等账号能否看到某个菜单，仍取决于当前角色授权，不能仅凭路由存在判断已经获得访问权。</p>
+<h2 id="section-15">六 标准业务全流程</h2>
+<h3 id="section-16">6.1 主流程</h3>
+<pre data-language="text"><code>运营录入线索 → 分配销售 → 沟通跟进 → 转为客户
+客户需求 → 报价草稿 → 报价领导审批 → 登记客户接受
+客户接受的有效报价 → 销售订单草稿 → 确认订单
+确认订单 → 占用库存及形成订单应收 → 按付款约定安排发货
+分批发货 → 实物出库 → 登记签收 → 跟踪回款与复购</code></pre>
+<p>合同可以在销售过程中单独创建、审批和签署，并与同客户订单关联；它不是每笔订单都必须经过的前置单据。手工创建订单也是支持的路径，不要求所有订单都来自报价。来源报价订单则需要遵守原报价快照的价格与数量约束。</p>
+<h3 id="section-17">6.2 售后分支</h3>
+<pre data-language="text"><code>已确认且已实际发货的订单 → 售后工单或退货申请 → 退货审核
+审核通过 → 仓储实收验收
+全部收齐 → 合格品入库 → 退款授权 → 财务结算 → 客户确认后工单结案
+未收齐 → 暂存并继续等待
+未收齐且不再等待 → 差异结案申请 → 领导审批
+差异通过且实收大于零 → 合格品入库 → 按实收核定金额 → 退款授权及结算
+差异通过且实收为零 → 结束该退货 → 不入库 不退款</code></pre>
+<h3 id="section-18">6.3 哪一步改变业务数据</h3>
+<div class="table-wrap"><table><thead><tr><th>操作</th><th>库存占用</th><th>实物库存</th><th>应收或退货减免</th><th>实际现金记录</th></tr></thead><tbody><tr><td>保存报价或订单草稿</td><td>不增加</td><td>不变</td><td>不形成确认订单应收</td><td>不产生</td></tr><tr><td>报价或合同审批通过</td><td>不增加</td><td>不变</td><td>不代表已经成交或收款</td><td>不产生</td></tr><tr><td>确认销售订单</td><td>按商品增加占用</td><td>不变</td><td>按已确认订单形成相关账务</td><td>不产生</td></tr><tr><td>发货</td><td>按本批减少占用</td><td>按本批减少</td><td>不直接代替收款</td><td>不产生</td></tr><tr><td>签收</td><td>不重复扣减</td><td>不重复扣减</td><td>按约定可能生成账期到期日</td><td>不产生</td></tr><tr><td>退货审批通过</td><td>不直接变动</td><td>不直接变动</td><td>不等于已验收退货</td><td>不产生</td></tr><tr><td>短收暂存或差异待审批</td><td>不变</td><td>不变</td><td>尚不执行差异减免</td><td>不产生</td></tr><tr><td>正常验收完成</td><td>不变</td><td>仅合格品增加</td><td>纳入已验收退货减免</td><td>不自动退款</td></tr><tr><td>差异结案最终通过</td><td>不变</td><td>仅合格品增加</td><td>按实收核定减免</td><td>不自动退款</td></tr><tr><td>财务登记回款或退款</td><td>不变</td><td>不变</td><td>更新净收款及未收等结果</td><td>保存核实后的逐笔记录</td></tr></tbody></table></div>
+<h2 id="section-19">七 线索获取与客户转化</h2>
+<h3 id="section-20">7.1 新增与分配</h3>
+<p>运营人员或管理员新增线索，维护需求名称、酒店或民宿信息、联系方式、来源、负责人和备注。没有指定负责人的新线索可进入线索池，等待运营分配。销售人员跟进已经分配给自己的线索。</p>
+<p>分配目标须为正常在职且具有适用销售角色的员工。线索池分配具有单独的职责限制，不能理解为所有销售经理都可以跨范围任意分配。普通线索交接、批量交接还需要满足本人归属及同部门等条件；已转化线索不再继续按普通线索重新分配。</p>
+<h3 id="section-21">7.2 线索阶段跟进</h3>
+<p>在线索详情中新增跟进，记录实际沟通时间、对接人、沟通方式、内容、结果及下次联系时间。线索阶段的记录有独立来源标识，不需要等到客户建档后才开始记录真实沟通。</p>
+<h3 id="section-22">7.3 转客户及历史继承</h3>
+<p>只有有权操作且已经领取或分配的线索可以转为客户。转化会建立客户资料，在线索中保存转化关联，并将此前的跟进记录关联到客户。原跟进ID、实际执行人、沟通内容、时间和线索来源不因转化而重新制造。</p>
+<p>客户详情可以继续查看“线索阶段”记录及原线索来源，避免重复录入同一通电话。相关跟进计划随业务关联继续使用。转化后读取记录仍受当前客户数据范围控制，原线索经手人不会仅凭曾经接触该线索而永久获得客户访问权。</p>
+<h2 id="section-23">八 客户档案与持续经营</h2>
+<h3 id="section-24">8.1 客户与联系人</h3>
+<p>客户档案保存名称、联系人、电话、行业、等级、负责人、备注、VIP等资料。联系人模块用于维护具体对接人员。公海客户在领取前具有维护限制，写操作需要先取得客户归属；领取不代表可以修改全部历史交易事实。</p>
+<p>客户详情聚合档案、已确认采购订单、产品采购汇总、联系人、跟进记录、复购计划、价格历史及授信相关信息。客户采购汇总只统计适用的已确认订单，并按已验收退货扣减相关净额和数量，不将草稿当作成交。</p>
+<h3 id="section-25">8.2 跟进记录字段</h3>
+<div class="table-wrap"><table><thead><tr><th>字段</th><th>含义与使用规则</th></tr></thead><tbody><tr><td>关联目标</td><td>线索或客户；必须明确实际沟通对象</td></tr><tr><td>对接人</td><td>本次沟通的具体人员</td></tr><tr><td>跟进方式</td><td>电话、拜访等页面提供的沟通方式</td></tr><tr><td>跟进时间</td><td>实际沟通发生的时间，不能任意登记为未来沟通</td></tr><tr><td>沟通内容</td><td>客户需求、报价沟通、问题反馈等事实</td></tr><tr><td>跟进结果</td><td>持续跟进、有意向、已成交或结束跟进等适用结果</td></tr><tr><td>下次联系</td><td>未来计划，应晚于当前时间及本次实际沟通时间</td></tr><tr><td>记录人</td><td>由服务端根据登录身份确定，不能信任随意填写的姓名</td></tr></tbody></table></div>
+<p>设置下次联系时间后可以产生相应跟进计划和站内提醒。计划是待做事项，不能当作已完成沟通；延期说明也不等于发生了新的电话或拜访。</p>
+<h3 id="section-26">8.3 复购计划</h3>
+<p>复购计划绑定客户和产品，设置采购周期、首次提醒及备注。周期支持1至730天，同一客户产品保留一项相应计划。提醒日期结合首次提醒、有效采购日期加周期以及延期安排计算。</p>
+<p>计划可按权限停用、修改、删除或延期。订单取消后，相关采购事实和提醒计算会按有效业务重新读取。没有实际采购时不能凭空生成已采购事实；当前也不会由提醒自动替客户下单。</p>
+<h2 id="section-27">九 客户历史成交价格</h2>
+<p>“客户价格”用于查看客户以前实际确认订单的商品价格，支持按客户、商品及来源订单核对。历史信息包含产品、规格或单位、数量、原价、成交金额、所属套餐、订单日期、来源订单以及改价说明。</p>
+<p>系统在确认订单及符合条件的确认后改价环节记录价格历史。报价和订单草稿不是已成交事实，不作为客户历史成交价。历史价格保留来源价格日志与版本，不用当前商品目录价覆盖旧订单价格。</p>
+<p>新建报价、订单选择商品时可查看该客户的历史成交参考。参考价不自动保证本次交易适用，也不替代当前报价审批、促销范围、库存和授信校验。套餐、整单折让等情形下，页面会按明细成交金额及数量展示相应参考，不能将整个订单金额直接当作单件价格。</p>
+<h2 id="section-28">十 产品档案与定价政策</h2>
+<h3 id="section-29">10.1 产品基础资料</h3>
+<p>产品档案包含编码、名称、分类、规格、单位、售价、状态及库存相关信息。规格可以表达材质、尺寸、颜色、包装等业务属性。分类与单位作为基础字典管理，相关资料被业务使用后应优先按系统允许方式下架或停用，不能任意删除影响历史追溯。</p>
+<p>创建或编辑产品不代表可以随意覆盖有业务流水的库存。已经登记的库存盘点、报损等变化应通过对应库存管理和审批路径处理。</p>
+<h3 id="section-30">10.2 促销与套餐</h3>
+<p>普通订单支持适用的商品折扣、满减、客户专享价和固定套餐。促销可限制客户、产品、分类、有效期间及叠加条件。固定套餐规定产品构成、数量和套餐价格。</p>
+<p>同一商品的折扣、专享价、套餐价不能任意重复叠加；每单满减也受数量及叠加规则限制。未达门槛、已过期或客户不符合的策略会被校验，不能凭页面勾选就强制生效。报价来源订单使用报价快照，不再叠加一遍当前促销。</p>
+<h3 id="section-31">10.3 客户VIP</h3>
+<p>VIP是客户享受价格权益的资格，不是员工角色。开启客户VIP不会授予客户或员工任何系统操作权限。系统按当前启用的VIP权益与适用价格策略计价；具体折扣、门槛和减免以规则页面及接口配置为准，不应在操作手册中永久假定某个固定金额。</p>
+<h3 id="section-32">10.4 金额计算</h3>
+<p>金额以元为单位，使用高精度十进制计算。商品优惠按明细计算，整单优惠按适用范围分摊，最后一行或最后一批吸收分币尾差。账务核定以明细成交金额及相应分摊结果为准，不能仅依据页面四舍五入后的单价乘数量再次推算。</p>
+<h2 id="section-33">十一 报价单及报价审批</h2>
+<h3 id="section-34">11.1 创建报价</h3>
+<p>在“订单 → 报价单”新增报价，选择客户，填写报价名称、日期、有效期，添加商品、数量和逐项报价单价。报价名称是本次报价的识别标题，例如“栖山民宿十一月客房浴巾采购报价”，不是商品名称，也不是客户名称的替代字段。</p>
+<p>单价与商品售价不同时应填写特殊价格原因；对客备注用于交付和沟通说明，与内部价格原因分开。保存后形成草稿及商品、价格快照。报价不占库存、不产生订单应收，也不写入客户历史成交价。</p>
+<h3 id="section-35">11.2 报价状态</h3>
+<div class="table-wrap"><table><thead><tr><th>状态</th><th>下一步</th></tr></thead><tbody><tr><td>草稿</td><td>编辑、提交审批</td></tr><tr><td>待审批</td><td>指定审批人通过或驳回；申请人可按条件撤回；符合权限者可转交</td></tr><tr><td>已驳回</td><td>按意见修订，再提交</td></tr><tr><td>已批准</td><td>登记客户接受或拒绝；修改内容需重新审批</td></tr><tr><td>客户已接受</td><td>在有效期内转换为订单草稿</td></tr><tr><td>客户已拒绝</td><td>保留结果，按允许的路径修订或复制新报价</td></tr><tr><td>已转订单</td><td>查看关联订单及原报价历史</td></tr><tr><td>已过期</td><td>页面按有效期显示，不允许继续审批、接受或新转单；已转单历史仍可查阅</td></tr></tbody></table></div>
+<p>所有报价提交后都需要指定领导审批。报价审批与订单审批分为两个页面，销售经理应从“审批 → 报价审批”或报价待办进入，不能只查看订单审批列表。</p>
+<h3 id="section-36">11.3 版本与审批轮次</h3>
+<p>内容修订增加报价版本，并保存旧快照。审批轮次在每次成功提交审批时递增；同一内容版本撤回后再次提交，也会产生新轮次。修订、撤回或转交不会将历史轮次清零。</p>
+<p>审批、转交、撤回、客户接受或拒绝、转单等请求同时校验适用的版本与轮次。旧轮次页面即使审批人和节点相同，也不能批准新轮次。提示轮次变化时，先使用“刷新报价数据”重新核对，再填写本轮意见。</p>
+<h3 id="section-37">11.4 审批转交与历史</h3>
+<p>当前有审批权限的指定审批人或管理员可以转交当前待处理节点。接收人须正常在职，符合原节点角色、部门和菜单条件，并满足申请人与各节点人员分离要求。转交不等于批准，也不改变报价金额和冻结规则；原审批人失去该节点处理权限，接收人的待办相应更新。</p>
+<p>审批人停用或离职时，由管理员在管理范围处理转交。没有符合条件的人选时，应先完善人员或权限配置，不应直接放宽规则绕过审批。“我已处理”同时查询历史通过、驳回事件；报价修订后仍能查到本人曾经审批的单据，列表显示当前版本，详情保留旧版意见。仅转交而未实际审批，不当作已处理审批。</p>
+<h3 id="section-38">11.5 客户确认与转订单</h3>
+<p>审批通过后，业务人员登记客户接受或拒绝，填写邮件、电话或其他确认依据。只有有效且客户已接受的报价可以转为订单；一份报价最多生成一笔关联订单，合法重试返回原订单。</p>
+<p>转单前会校验商品是否在售，以及目录价、规格和单位是否仍与报价快照相符。发生变化时需要保留原报价并创建新报价重新确认，不能悄悄按新价格转单。转单成功只形成订单草稿，随后仍需确认订单、校验库存和付款约定。</p>
+<p>报价支持打印或通过浏览器保存PDF。对客打印件展示商品、数量、报价、有效期及对客备注，不展示内部特殊价格原因和审批意见。</p>
+<h2 id="section-39">十二 合同审批与订单关联</h2>
+<h3 id="section-40">12.1 合同独立管理</h3>
+<p>合同包含编号、客户、金额、负责人、签署日期及状态，可关联附件并发起独立合同审批。合同审批与报价审批分别进行，批准报价不等于批准合同，批准合同也不等于客户已经签字。</p>
+<p>审批通过后，应登记真实签署情况，并将需要执行的合同设为“执行中”。新流程合同在关联订单、确认执行时会检查有效审批及执行条件。金额、客户、负责人、签署日期及相关附件等关键内容变化后，可能需要重新审批；不能只依赖以前显示过“已通过”。</p>
+<p>历史合同可能显示“历史合同（沿用原流程）”，系统不会为了统一外观编造过去的审批结果。维护时应区分历史兼容记录与已进入新审批流程的合同。</p>
+<h3 id="section-41">12.2 关联规则</h3>
+<p>一份合同可以关联多笔订单，一笔订单最多关联一份合同，且必须属于同一客户、处于允许状态并满足执行校验。合同关联可以留空，不能根据相似客户名称自动猜测。</p>
+<p>在订单新建、编辑或详情的合同关联记录中选择、变更或解除合同，需要满足维护权限和原因要求。已完成、已终止合同不能新增关联；已取消订单不可变更关联。合同关联过订单或产生关联历史后，删除及修改关键标识受到限制。</p>
+<p>“合同管理 → 关联订单”用于查看当前可见订单及其执行汇总。该窗口不是直接发货或自动生成订单的入口。若看不到可选合同，应核对客户一致性、权限、审批及执行状态，而不是仅把合同改成“已完成”。</p>
+<h2 id="section-42">十三 销售订单生命周期</h2>
+<h3 id="section-43">13.1 草稿与确认</h3>
+<p>手工订单选择客户、产品或套餐、数量、优惠、日期及可选合同，计算后保存。来源报价订单从有效已接受报价生成，保留双向关联和逐项价格快照。</p>
+<p>确认订单前会重新检查商品、计价结果、库存、合同执行条件及授信风险等。确认成功后锁定价格及相关付款约定，记录确认时间，并占用商品库存。订单日期是业务日期，确认时间是实际确认记录，两者在统计中不能混用。</p>
+<h3 id="section-44">13.2 特殊价格与确认后改价</h3>
+<p>人工价格或满足特殊价格条件的手工订单需要对应授权。通过报价转入的订单由合法报价来源提供价格授权，不能在普通订单创建接口里随意填写报价ID伪造授权。确认后再调整金额属于另一类业务，继续遵守改价权限、审批、收款和授信约束。</p>
+<p>已形成有效退货等业务后，价格修改可能被锁定，以防退款计算依据发生变化。出现限制时，应先核对原成交和退货记录，不能通过数据库直接更改单价或金额。</p>
+<h3 id="section-45">13.3 取消与状态限制</h3>
+<p>未发货的已确认订单可在符合其他业务约束时取消，释放尚占用的库存；有有效收款等情况还需先核实账务。已经发货的订单不能直接取消，应使用退货及结算流程。已取消订单不能再作为可编辑草稿继续使用。</p>
+<h2 id="section-46">十四 仓储发货与签收</h2>
+<h3 id="section-47">14.1 库存三个数量</h3>
+<p>实物库存是系统登记的当前库存数量；占用库存是已确认、尚未发出的订单预留数量；可用库存通常为实物库存减占用库存。确认订单增加占用，发货同时减少实物和占用，签收不再扣库存。</p>
+<h3 id="section-48">14.2 分批发货</h3>
+<p>仓储人员进入“仓储发货 → 订单发货”，搜索订单或客户，打开订单交付。逐项选择本次发货数量，填写物流公司、运单号及必要备注，确认本批发货。每个商品的本次数量不得超过剩余待发数量，累计不能超出订单数量。</p>
+<p>系统保留批次、商品、操作人、时间及库存流水，重复提交同一批次不能重复出库。配置为先款后货的订单必须先满足相应回款条件，仓储不能仅凭看到已确认状态就强行发出。</p>
+<h3 id="section-49">14.3 操作按钮与签收</h3>
+<div class="table-wrap"><table><thead><tr><th>交付状态</th><th>主要操作显示</th></tr></thead><tbody><tr><td>待发货</td><td>发货</td></tr><tr><td>部分发货</td><td>继续发货</td></tr><tr><td>已发货</td><td>查看物流</td></tr><tr><td>已签收</td><td>查看记录</td></tr></tbody></table></div>
+<p>全部发完的商品显示“已发完”，不再出现可填写发货数量的输入框。物流批次仍可按权限“登记签收”。全部签收后，如果付款约定以签收日起算账期，会据确认订单时的约定生成到期日。</p>
+<h2 id="section-50">十五 库存维护与调整</h2>
+<p>商品管理员在库存管理查看实物、占用、可用库存和预警线，并查询流水。期初登记、入库、订单占用、取消释放、发货出库、退货验收等变化应能与业务来源对应。</p>
+<p>盘点、报损和调整使用库存调整申请，填写商品、操作类型、数量及原因，由符合规则且独立的人员审批后执行。普通仓储角色的发货权限不能被当成修改全库库存的权限。审批也不能把库存改到低于有效占用等不合法状态。</p>
+<p>已有库存流水、关联业务或待审批申请的产品受到删除保护。对于停止销售的商品，优先按系统支持的下架或状态维护处理，并保留历史资料。</p>
+<h2 id="section-51">十六 回款与应收管理</h2>
+<h3 id="section-52">16.1 逐笔回款</h3>
+<p>财务在订单账务详情或回款管理中登记实际收款，填写订单、到账日期、金额、方式、有效凭证编号和说明。实际到账日期不能晚于当前日期，金额受当前剩余应收限制。</p>
+<p>系统不覆盖或删除已登记凭证来纠正错误。错误记录应通过“作废”留痕，再核对并登记正确记录。同一真实凭证不能存在多条有效收款，作废后仍保留原操作轨迹。已有退款时，作废收款还需要满足不会让有效收款低于累计退款等约束。</p>
+<h3 id="section-53">16.2 统一金额口径</h3>
+<p>设G为订单原成交额，A为已验收退货减免，C为有效收款，R为已登记实际退款，则：</p>
+<pre data-language="text"><code>净销售额 = G − A
+净收款 = C − R
+剩余应收 = max(G − A − C + R, 0)
+待退余款 = max(C − R − G + A, 0)</code></pre>
+<p>退货冲减欠款单独留存为结算分配，不能在净销售额中再扣一次。退货验收或差异审批执行后，相应减免进入账务口径；退款授权通过本身仍不代表现金已退。</p>
+<div class="table-wrap"><table><thead><tr><th>场景</th><th>默认结算结果</th></tr></thead><tbody><tr><td>成交1000元，未收款，退货200元</td><td>实退0元，冲减欠款200元，剩余应收800元</td></tr><tr><td>成交1000元，已收600元，退货200元</td><td>默认实退0元，冲减200元，剩余应收200元；实际分配仍受后端范围限制</td></tr><tr><td>成交1000元，已收100元，退货200元</td><td>实际现金退款最多100元，其余按允许范围冲减欠款</td></tr><tr><td>成交1000元，已收1000元，退货200元</td><td>需核实退200元，不能将不存在的欠款虚记为冲减</td></tr></tbody></table></div>
+<h3 id="section-54">16.3 历史合同回款</h3>
+<p>历史合同回款保留原数据，不自动按同名客户推定属于哪笔订单。财务核实后可按规则整笔关联到同客户订单，并补充到账日期和凭证。历史源记录与已关联订单回款不重复计入统计。</p>
+<p>同一历史记录不能重复有效关联，多订单自动拆分不在当前能力范围。产生过关联历史的源记录也不能随意修改或删除。</p>
+<h2 id="section-55">十七 授信与账期</h2>
+<p>财务、销售总监或管理员在允许范围维护客户授信、先款后货或赊销方式、额度、账期天数及起算方式。未配置授信的客户沿用原业务规则，不能凭“未配置”推断客户拥有无限信用额度。</p>
+<p>先款后货可以先确认订单占库存，但发货前须结清适用应收。赊销订单会检查确认后的预计欠款及当前逾期情况，超额度或存在逾期时需要授信例外审批。例外按规定由经理、总监独立复核，不提高客户总额度，也不自动确认、发货。</p>
+<p>订单确认时冻结付款约定。账期可以从确认订单或全部签收起算，签收起算的订单在实际完成全部签收后再生成相应到期日。当前约定和风险变化后，旧例外授权可能失效，需要重新评估。VIP价格资格不改变授信资格。</p>
+<h2 id="section-56">十八 售后工单与退货申请</h2>
+<h3 id="section-57">18.1 工单处理</h3>
+<p>售后人员选择可访问的已确认订单创建工单，填写咨询、质量、物流、退货退款或其他问题描述。售后人员通常承接本人创建的工单，管理员可以选择或转派正常在职的售后负责人。</p>
+<p>工单按照“待受理 → 处理中 → 待客户确认 → 已结案”推进；客户仍有问题时可从待客户确认退回处理中。每次保存处理进度需要说明，已结案工单不再继续直接修改。关联退货未完成时，系统限制提前结案。</p>
+<h3 id="section-58">18.2 发起退货</h3>
+<p>退货只处理已确认订单中实际发出的商品。可退数量扣除适用的已申请或核定数量，一笔订单同时只能存在一笔进行中的退货。选择数量、填写原因并计算金额，按原成交明细分摊后提交领导审核。</p>
+<p>审批通过进入待收货，不直接恢复库存，也不自动退款。审批驳回后，可以在原售后工单中修改数量和原因，重新计算后提交新申请。旧申请、新申请及驳回意见均保留，当前工单指向最新申请，不能把旧单改成新单来覆盖证据。</p>
+<h3 id="section-59">18.3 历次记录与权限</h3>
+<p>工单的关联退货列表可以查看历次申请和处理记录。只有当前负责人或管理员可在未结案且符合状态条件时重提。新申请仍需审批；原申请已驳回不会占住同样的可退数量。新申请处理中时不能因旧申请曾被驳回而跳过结案校验。</p>
+<h2 id="section-60">十九 退货验收及版本冲突</h2>
+<h3 id="section-61">19.1 数量含义</h3>
+<div class="table-wrap"><table><thead><tr><th>数量</th><th>含义</th></tr></thead><tbody><tr><td>应退数量</td><td>本次退货申请中批准的数量</td></tr><tr><td>累计实收</td><td>到目前为止实际收到的总数，不是本批新增数</td></tr><tr><td>合格入库</td><td>实收中允许恢复到可售库存的数量</td></tr><tr><td>不合格</td><td>累计实收减合格数量，不进入可售库存</td></tr><tr><td>未收到</td><td>应退数量减累计实收</td></tr></tbody></table></div>
+<p>填写时满足“0 ≤ 合格数量 ≤ 实收数量 ≤ 应退数量”。例如应退10件，先到8件，其中7件合格，则填写累计实收8、合格7，不合格为1、未收到为2。</p>
+<h3 id="section-62">19.2 暂存与正常完成</h3>
+<p>未收齐时点击“暂存收货差异”，填写短收、不合格情况及处理说明。系统保存数量和证据，状态保持待收货，不入库、不发起退款授权。后续到齐时填写累计总数，不能再把上次数量重复加到累计字段里。</p>
+<p>全部收齐并确认验收后，仅合格品一次入库，进入待退款及退款授权流程。不合格品虽然不增加可售库存，但是否参与退货金额遵循本系统当前按实际退回核定的规则，不能简单假定其金额自动归零。</p>
+<h3 id="section-63">19.3 多人同时操作</h3>
+<p>验收请求必须携带打开记录时的<code>expectedRevision</code>，后端在锁定业务记录后与<code>inspection_revision</code>比较。成功暂存或完成后版本递增，缺失版本或旧版本均不允许写入。</p>
+<p>出现冲突时，当前填写内容保留供核对，但不会覆盖别人刚保存的数据，也不会生成库存和退款变化。使用“关闭并刷新”读取最新数量后，再核实并填写；不要只重复点击原按钮，也不要手动替换版本号后重发未经核对的旧内容。</p>
+<h2 id="section-64">二十 退货差异结案</h2>
+<h3 id="section-65">20.1 适用情形</h3>
+<p>退货已经审核，仓储已保存实际收货数量，但剩余商品确认不会继续寄回，需要按实收结束当前退货时，可发起差异结案。差异结案不是直接把未收齐伪装成全部收齐，也不是售后工单的最终客户确认。</p>
+<h3 id="section-66">20.2 操作步骤</h3>
+<ol><li>在仓储退货验收保存累计实收和合格数量，留下验收说明。</li><li>在仓储退货列表、订单退货记录或关联售后工单点击“申请差异结案”。</li><li>核对原申请金额、实收核定金额、未收数量及合格情况。</li><li>填写短收原因、客户确认结果及不再等待剩余商品的依据，提交独立审批。</li><li>领导在订单审批中选择“退货差异结案”处理，核对冻结的数量和金额快照。</li><li>根据审批结果继续验收、重新申请，或进入后续结算。</li></ol>
+<h3 id="section-67">20.3 审批与执行</h3>
+<p>差异结案申请人不能自审，包括管理员。审批期间状态为“差异待审批”，锁定验收数量；只通过中间节点不会入库或完成业务。驳回或申请人撤回后恢复待收货，可以继续收货或重新申请。</p>
+<p>最终通过后，系统保留原申请数量和原金额，另行记录核定数量及金额。合格品一次入库，未收到的数量不退款，并释放相应可退额度。后续如果这些商品又实际退回，需要重新发起退货申请，不得再次执行已结束的原单。</p>
+<p>实收大于零时进入待退款及原退款授权、财务结算流程。实收为零时，经审批后结束该退货，不生成入库、退款授权或退款凭证。售后工单仍要按当前退货状态、客户确认及进度规则结案。</p>
+<h3 id="section-68">20.4 差异金额示例</h3>
+<p>某商品原成交10件，共100元，申请退4件，原申请金额40元。实际收到2件，其中1件合格，则差异申请核定20元；通过后只入库1件，后续按20元进行退款或冲欠款核对，不替未收到的2件退款。</p>
+<p>金额采用累计比例分摊，并考虑此前已退数量和金额，避免多批次产生分币尾差。申请提交还会校验验收版本和核定金额，旧页面不能使用已经变化的实收结果。</p>
+<h2 id="section-69">二十一 退款授权与财务结算</h2>
+<p>退款授权审查允许的退货结算总额；财务登记结算时再核实实际退现金与冲减欠款的分配。系统按当前已收款、退货前欠款及已退款等数据计算合法范围，不允许手工任意增加退货减免或超额退现。</p>
+<p>实际现金退款需要真实流水或有效凭证。实退为零、仅冲欠款时选择“无需付款”，填写内部结算凭证和说明。保存结算记录不会自动转账，完成外部付款后仍需由人员核实登记。</p>
+<p>被驳回的退款授权可由符合权限的财务或管理员补充原因重新提交。不能通过重复点击、换一个前端按钮或直接把退货状态改成“已完成”替代授权与结算。</p>
+<h2 id="section-70">二十二 审批规则与站内待办</h2>
+<h3 id="section-71">22.1 审批类型</h3>
+<div class="table-wrap"><table><thead><tr><th>编码</th><th>业务含义</th><th>主要结果</th></tr></thead><tbody><tr><td><code>QUOTATION</code></td><td>报价审批</td><td>允许后续登记客户确认，不直接生成成交</td></tr><tr><td><code>CONTRACT</code></td><td>合同审批</td><td>允许符合条件的合同执行，仍需真实签署登记</td></tr><tr><td><code>ORDER_PRICE</code></td><td>草稿特殊价格</td><td>为订单确认提供适用价格授权</td></tr><tr><td><code>PRICE_CHANGE</code></td><td>已确认订单改价</td><td>按审批及业务条件执行金额调整</td></tr><tr><td><code>RETURN</code></td><td>退货审核</td><td>通过后进入待收货</td></tr><tr><td><code>RETURN_DIFFERENCE</code></td><td>退货差异结案</td><td>按实收核定及执行入库或零收货结束</td></tr><tr><td><code>REFUND</code></td><td>退款授权</td><td>允许按核定范围办理后续结算</td></tr><tr><td><code>CREDIT</code></td><td>授信例外</td><td>为指定订单提供一次性适用授权</td></tr></tbody></table></div>
+<p>库存盘点、报损及调整还有专门的库存审批实现，不能将它与通用订单审批的业务编码混为一谈。</p>
+<h3 id="section-72">22.2 规则与代办</h3>
+<p>管理员按业务类型配置节点角色、金额门槛和时限。进行中申请采用提交时冻结的规则，后改规则不会悄悄替换已提交流程。具体门槛以系统当前配置为准，不能把初始化脚本的金额当成永久制度。</p>
+<p>通用订单审批支持符合条件的限时代办，但代办不扩大数据范围，不允许连环转委托或审批自己的申请。报价使用独立的当前节点转交；不能假定订单代办安排也自动适用于报价或合同。</p>
+<h3 id="section-73">22.3 待办与超时</h3>
+<p>待办综合当前权限、状态、节点和日期实时计算。审批转交、退货进度、库存交付、跟进计划、应收等业务变化会影响相关待办。超时和升级提醒只是提示，不自动批准、不自动退款、不替代人员确认。</p>
+<h2 id="section-74">二十三 附件与操作证据</h2>
+<p>附件支持合同、订单、发货批次、收款及退款等适用业务类型。当前校验的文件类型包括PDF、PNG和JPG，单文件不超过10MB；每个业务的有效数量和累计使用量还受服务端限制，页面会显示相应信息。</p>
+<p>附件保留上传人、时间、备注、校验哈希和操作轨迹。移除与恢复按权限留痕，不把原文件历史直接抹掉。合同附件变化会参与新合同审批有效性校验，因此补充附件后可能需要重新审批。</p>
+<p>附件权限独立受业务归属与岗位限制。仓储发货权限不等于全部凭证附件上传权，具体以对应页面按钮和后端校验为准。文件数据通过附件元数据及分块表保存，维护数据库和容量时需要同时考虑附件内容。</p>
+<h2 id="section-75">二十四 工作台 目标与分析</h2>
+<p>工作台提供经营概况、图表和待办入口。不同角色看到的范围不同；没有数据时应显示空态或相应提示，不能凭固定演示数字认定已经发生业务。</p>
+<p>业务目标支持月度、季度、年度，按员工和归属部门维护。完成额来自适用确认周期内订单的净销售额，扣减已验收退货，不由人员手工填写完成额。不同周期汇总注意避免将月、季、年目标重复相加；未设置月份不自动外推。</p>
+<p>客户、跟进、漏斗、销售与回款分析支持适用的时间范围、部门、负责人筛选和明细查看。净销售按订单确认周期归属，实际回款按到账日期，实际退款按登记日期；不能拿同一期间的销售额与现金到账额直接视为同一指标。</p>
+<p>分析明细可按页面提供的范围导出CSV。导出需要相应权限，保留当前筛选口径。导出数据是核对材料，不能反向当作已存在订单或实际收款的创建依据。</p>
+<h2 id="section-76">二十五 组织 员工与权限维护</h2>
+<p>部门支持树形层级和负责人，禁止循环上级关系；存在下级或员工时，删除受限制。部门负责人及组织层级会影响销售管理范围和候选审批人，应先核对影响，再调整组织。</p>
+<p>员工属于一个部门，可分配多个角色，区分正常、禁用与在职、离职状态。新增密码留空时当前实现采用初始密码策略，正式使用应及时更换。编辑密码留空表示保持原密码；明确修改后旧会话失效。</p>
+<p>角色由稳定编码识别，修改显示名称不等于改变后台职责判断。角色权限、人员迁移及删除有相关保护；系统管理员角色受到额外限制。分配权限后重新登录或刷新登录信息，确保前后端看到一致配置。</p>
+<p>新增菜单只建立导航配置。若没有实际路由和业务实现，应显示功能说明，不可将“菜单可见”写入验收结论为“完整业务已实现”。</p>
+<h2 id="section-77">二十六 分页 时间与操作反馈</h2>
+<p>仓储订单、退货验收、库存、售后工单、报价管理及报价审批已采用服务端分页，默认15条，可选择30、50、100条。搜索和筛选在权限范围内先执行，再计算总条数；更改条件回到首页，超出末页时返回最后有效页。员工管理也有独立的服务端分页接口。</p>
+<p>来源报价和售后关联订单的下拉选项目前仍存在全量加载路径，主列表已分页不代表所有选择框都完成远程检索。较大数据量下应关注打开和检索速度。</p>
+<p>页面日期统一为<code>YYYY-MM-DD</code>，具体时间为<code>YYYY-MM-DD HH:mm:ss</code>，空值通常为“—”；“不限”“未约定”等业务含义按场景保留。明确带UTC或偏移量的时间转换为北京时间，无时区的业务时间按服务端业务值展示，小数秒只在展示时省略。日期字段不会为了外观统一虚构发生时间。</p>
+<p>轮次、版本、权限或状态变化时，应按提示刷新并重新核对。不能认为按钮仍在页面上就代表仍有权执行，也不要在报错后绕过提示修改数据库。</p>
+<h2 id="section-78">二十七 核心数据关系与接口</h2>
+<h3 id="section-79">27.1 主要数据对象</h3>
+<div class="table-wrap"><table><thead><tr><th>对象</th><th>主要表或结构</th><th>关联与审计重点</th></tr></thead><tbody><tr><td>员工与权限</td><td><code>sys_employee</code>、<code>sys_department</code>、<code>sys_role</code>、<code>sys_permission</code>及关联表</td><td>部门归属、多角色和菜单授权</td></tr><tr><td>线索与客户</td><td><code>crm_lead</code>、<code>crm_customer</code>、联系人相关表</td><td>转客户关联、负责人、池状态</td></tr><tr><td>沟通与计划</td><td><code>crm_follow</code>、<code>crm_follow_plan</code>、<code>crm_repurchase_plan</code></td><td>实际沟通与计划分开，保留线索来源</td></tr><tr><td>产品与政策</td><td><code>crm_product</code>、<code>crm_promotion</code>、<code>crm_bundle</code>等</td><td>当前售价、规格及适用计价政策</td></tr><tr><td>报价</td><td><code>crm_quotation</code>、<code>crm_quotation_event</code></td><td>内容版本、审批轮次、价格快照、来源订单</td></tr><tr><td>销售订单</td><td><code>crm_sales_order</code>、<code>crm_order_item</code>、<code>crm_order_price_log</code></td><td>确认状态、价格与日期、历次价格快照</td></tr><tr><td>客户成交价</td><td><code>crm_customer_price_history</code></td><td>来源价格日志及确认成交依据</td></tr><tr><td>合同</td><td><code>crm_contract</code>、合同审批与订单关联相关表</td><td>指纹、附件、独立审批、关联变更</td></tr><tr><td>通用审批</td><td><code>crm_approval</code>、<code>crm_approval_step</code>、<code>crm_approval_rule</code>及事件表</td><td>规则快照、当前节点、实际处理人与意见</td></tr><tr><td>库存与物流</td><td><code>crm_order_reservation</code>、<code>crm_shipment</code>、<code>crm_shipment_item</code>、<code>crm_inventory_log</code></td><td>占用、每批出库及签收</td></tr><tr><td>退货</td><td><code>crm_order_return</code>、<code>crm_order_return_item</code>、<code>crm_order_return_event</code></td><td>申请量、实收量、验收版本、差异核定及历史金额</td></tr><tr><td>售后</td><td><code>crm_after_sales_ticket</code>、<code>crm_after_sales_return</code>、<code>crm_after_sales_event</code></td><td>当前退货指针、历次申请和处理进度</td></tr><tr><td>账务</td><td><code>crm_order_receipt</code>、<code>crm_order_refund</code>、账务事件及<code>crm_order_financial</code>视图</td><td>有效收款、实际退款、冲欠款和统一财务口径</td></tr><tr><td>附件</td><td><code>crm_business_attachment</code>、<code>crm_attachment_chunk</code>、<code>crm_attachment_event</code></td><td>文件内容、哈希、移除和恢复轨迹</td></tr></tbody></table></div>
+<h3 id="section-80">27.2 关键接口分组</h3>
+<p>接口默认以<code>/api</code>开头，除明确公开的登录等入口外，需要登录凭证。下表是维护索引，不表示任何账号都能调用其中全部操作。</p>
+<div class="table-wrap"><table><thead><tr><th>分组</th><th>接口示例</th></tr></thead><tbody><tr><td>登录与个人信息</td><td><code>/auth/login</code>、<code>/auth/info</code>、<code>/auth/profile</code>、<code>/auth/password</code>、<code>/auth/login-history</code></td></tr><tr><td>线索和客户</td><td><code>/leads</code>、<code>/leads/{id}/follows</code>、<code>/customers</code>、<code>/customers/{id}/workspace</code>、<code>/follows</code></td></tr><tr><td>报价</td><td><code>/quotations/page</code>、<code>/quotations/{id}</code>、<code>submit</code>、<code>review</code>、<code>transfer-options</code>、<code>transfer</code>、<code>withdraw</code>、<code>customer-decision</code>、<code>convert</code>等子路径</td></tr><tr><td>计价和订单</td><td><code>/pricing/products</code>、<code>/sales-orders/quote</code>、<code>/sales-orders</code>、<code>/sales-orders/{id}/confirm</code></td></tr><tr><td>客户价格</td><td><code>/sales-orders/customer-prices?customerId=...</code></td></tr><tr><td>审批</td><td><code>/approvals</code>、<code>/approvals/{id}/approve</code>、<code>/contract-approvals</code></td></tr><tr><td>仓储</td><td><code>/fulfillment/page</code>、<code>/fulfillment/orders/{id}</code>、发货、签收及退货验收子路径</td></tr><tr><td>售后</td><td><code>/after-sales/page</code>、<code>/after-sales/{id}</code>、<code>progress</code>、<code>assign</code>、退货及差异子路径</td></tr><tr><td>退货</td><td><code>/sales-orders/{orderId}/returns</code>及<code>review</code>、<code>inspect</code>、<code>refund</code>子路径</td></tr><tr><td>差异结案</td><td>对应退货或工单的<code>difference</code>查询与提交、<code>difference-withdraw</code>撤回</td></tr><tr><td>其他</td><td><code>/todos</code>、<code>/targets</code>、<code>/analytics/...</code>、<code>/employees/page</code>及组织设置接口</td></tr></tbody></table></div>
+<h3 id="section-81">27.3 需要重点保留的请求字段</h3>
+<p>报价内容版本使用<code>expectedRevision</code>，审批轮次使用<code>expectedRound</code>，节点使用<code>expectedStep</code>；转交还校验原指定人。验收保存的<code>expectedRevision</code>对应退货的<code>inspection_revision</code>。差异结案使用验收版本及服务端预览的<code>expectedAmount</code>。两类版本字段虽然名称相同，但属于不同业务对象，不可混用。</p>
+<p>发货、工单创建、回款和退货等业务还使用适用的唯一请求标识。客户端只能按实际页面读取并提交，不能自行伪造新标识来重复登记同一笔真实业务。</p>
+<h2 id="section-82">二十八 部署与升级</h2>
+<h3 id="section-83">28.1 环境与配置</h3>
+<p>准备Java 17、MySQL 8、适用版本的Maven和Node.js。项目本机后端默认8080端口，数据库连接及生产签名密钥可通过环境变量覆盖。</p>
+<div class="table-wrap"><table><thead><tr><th>配置项</th><th>用途</th></tr></thead><tbody><tr><td><code>DB_URL</code></td><td>数据库连接地址、库名和连接参数</td></tr><tr><td><code>DB_USERNAME</code></td><td>数据库登录用户</td></tr><tr><td><code>DB_PASSWORD</code></td><td>数据库登录密码</td></tr><tr><td><code>CRM_JWT_SECRET</code></td><td>独立且足够长度的JWT签名密钥</td></tr><tr><td><code>SPRING_PROFILES_ACTIVE</code></td><td>生产部署可使用<code>prod</code>配置</td></tr><tr><td><code>--server.port=8080</code></td><td>显式指定本地后端端口，也可按实际部署调整</td></tr></tbody></table></div>
+<p>生产环境不要照抄开发默认数据库账号和口令。配置密钥应由服务环境加载并妥善保存；随意更换密钥会使已有会话失效。系统默认关闭演示数据自动初始化，不应依赖启动服务自动补齐当前完整数据库。</p>
+<h3 id="section-84">28.2 数据库升级原则</h3>
+<p><code>schema.sql</code>、早期业务表脚本和旧README不是截至当前版本的单一完整建库快照。现有库应先确认已经执行的版本，再按依赖执行尚未应用的迁移。部分旧脚本不是幂等脚本，不能对生产库无差别重跑全部SQL。</p>
+<p>全新环境需建立组织、权限及业务基础结构，并在独立环境演练适用迁移顺序和初始化规则。数据库名、历史角色和演示数据脚本必须按目标环境核对。数据库升级属于部署步骤，后端不会自动使用Flyway替操作者执行全部脚本。</p>
+<div class="table-wrap"><table><thead><tr><th>近期迁移</th><th>主要变化</th></tr></thead><tbody><tr><td>045至048</td><td>合同订单关联、合同审批、审批页拆分及适用历史业务日期整理</td></tr><tr><td>049至050</td><td>企业负责人、仓储、售后角色及相应账号初始化脚本</td></tr><tr><td>051至052</td><td>跟进明细、计划及线索转客户历史继承</td></tr><tr><td>053至054</td><td>客户成交价历史和报价单</td></tr><tr><td>055至056</td><td>适用业务数据整理及独立报价审批菜单</td></tr><tr><td>057</td><td>退货累计实收数量与验收记录</td></tr><tr><td>058</td><td>售后工单历次退货关联</td></tr><tr><td>059</td><td>退货差异结案、验收版本及独立审批规则</td></tr><tr><td>060</td><td>报价审批轮次及既有提交记录的轮次初始化</td></tr></tbody></table></div>
+<p>账号初始化、演示或数据整理脚本不能当作通用生产补数工具。未发生的收货、签收、付款和审批，不得为了让空表有数据而伪造。</p>
+<h3 id="section-85">28.3 本地启动与构建</h3>
+<p>以下命令使用项目本地目录，实际工具需已经加入环境路径；显式配置的外部环境优先于示例。</p>
+<pre data-language="powershell"><code>Set-Location E:\CRM\backend
+mvn clean package
+java -jar target\crm-backend-0.0.1-SNAPSHOT.jar --server.port=8080</code></pre>
+<pre data-language="powershell"><code>Set-Location E:\CRM\frontend
+npm install
+npm run dev</code></pre>
+<p>生产前端执行<code>npm run build</code>，部署完整<code>frontend/dist</code>内容。反向代理应正确转发<code>/api</code>，并为前端History路由提供刷新回退到入口页的能力。后端JAR、前端产物和数据库迁移应配套更新，不能仅更新其中一项。</p>
+<p>修改后端代码或更换JAR后，需要由维护人员停止旧进程并启动新包；仅刷新浏览器不会替换已经运行的后端进程。升级后刷新页面，必要时重新登录，清除旧页面中的字段、轮次或版本缓存。</p>
+<h2 id="section-86">二十九 完整流程测试方案</h2>
+<h3 id="section-87">29.1 测试准备</h3>
+<p>使用独立测试环境或已获允许的数据范围，准备运营、销售、领导审批、仓储、财务及售后账号。产品先登记可核对的实物库存和售价；确定客户付款约定。不要用真实银行凭证编号测试，也不要为测试伪造生产审批或付款。</p>
+<p>建议使用唯一名称，例如“流程验收客户20261124”，建立一笔可追踪订单。示例假定商品10件、单价10元、成交100元，不使用套餐及额外优惠，便于逐步对账。</p>
+<h3 id="section-88">29.2 主流程验收</h3>
+<div class="table-wrap"><table><thead><tr><th>步骤</th><th>操作与账号</th><th>预期结果</th></tr></thead><tbody><tr><td>1</td><td>运营新增线索并分配销售</td><td>销售可见，其他无范围销售不可见</td></tr><tr><td>2</td><td>销售在线索新增真实测试沟通</td><td>记录人、时间、对接人和内容保存</td></tr><tr><td>3</td><td>销售转为客户</td><td>客户出现此前线索阶段记录，原记录来源保留</td></tr><tr><td>4</td><td>销售创建100元报价草稿</td><td>不占库存，不形成应收，不写历史成交价</td></tr><tr><td>5</td><td>提交报价领导审批</td><td>报价审批页出现指定人的待办，轮次递增</td></tr><tr><td>6</td><td>领导通过，销售登记客户接受</td><td>已批准后才可接受，填写确认依据</td></tr><tr><td>7</td><td>从报价转订单</td><td>只生成一笔100元订单草稿，来源关联存在</td></tr><tr><td>8</td><td>确认订单</td><td>占用10件，实物尚未减少，确认日期记录</td></tr><tr><td>9</td><td>按付款约定登记回款</td><td>账务凭证有效；先款后货须满足发货条件</td></tr><tr><td>10</td><td>仓储先发6件，再发4件</td><td>累计10件，实物及占用按批次扣减，无超发</td></tr><tr><td>11</td><td>登记各批签收</td><td>不重复扣库存，适用账期正确生成</td></tr><tr><td>12</td><td>查看客户价格与经营分析</td><td>能追到实际确认订单价格和正确统计范围</td></tr></tbody></table></div>
+<h3 id="section-89">29.3 售后及差异验收</h3>
+<div class="table-wrap"><table><thead><tr><th>步骤</th><th>操作</th><th>预期结果</th></tr></thead><tbody><tr><td>1</td><td>售后创建工单并申请退4件</td><td>核定40元，形成待审核退货，不提前入库</td></tr><tr><td>2</td><td>领导驳回并要求调整</td><td>原工单保留旧申请、意见，可修改重提</td></tr><tr><td>3</td><td>原工单再次申请退4件并获批</td><td>新旧申请分别保留，当前退货待收货</td></tr><tr><td>4</td><td>仓储实收2件、合格1件，暂存</td><td>库存不增，未收到2件，不发起退款授权</td></tr><tr><td>5</td><td>申请差异结案</td><td>快照显示原40元、核定20元，数量锁定</td></tr><tr><td>6</td><td>领导最终通过</td><td>仅合格1件入库，金额核定20元，转待退款</td></tr><tr><td>7</td><td>财务完成授权及合法结算</td><td>只按20元核对实退与冲欠款，保留凭证</td></tr><tr><td>8</td><td>客户确认后售后结案</td><td>工单完整历史保留，不能跳过未完结算</td></tr></tbody></table></div>
+<p>另测实收为零场景：差异通过后应无入库、无退款凭证，并释放原申请占用的可退数量。零收货结束的是该退货，不自动冒充一次真实退款。</p>
+<h3 id="section-90">29.4 关键异常与并发测试</h3>
+<div class="table-wrap"><table><thead><tr><th>场景</th><th>应得到的结果</th></tr></thead><tbody><tr><td>销售审批自己的报价</td><td>拒绝</td></tr><tr><td>在订单审批中寻找报价</td><td>应引导至独立报价审批页</td></tr><tr><td>报价撤回再提交，旧页审批</td><td>旧轮次失效，刷新核对后才能处理</td></tr><tr><td>原审批人转交后继续审批</td><td>原节点权限失效</td></tr><tr><td>报价修订后查我已处理</td><td>历史版本审批仍能检索</td></tr><tr><td>过期报价接受或转单</td><td>拒绝，历史转单仍可查</td></tr><tr><td>同一报价重复转单</td><td>正确轮次重试返回原订单，不重复建单</td></tr><tr><td>库存不足确认订单</td><td>拒绝，不产生半完成占用</td></tr><tr><td>超过剩余数量发货</td><td>拒绝，不重复扣库存</td></tr><tr><td>已全部发完的订单</td><td>显示查看物流，不再允许填写本次发货量</td></tr><tr><td>两人同时验收</td><td>后提交旧版本拒绝，较新数量不被覆盖</td></tr><tr><td>合格量大于实收量</td><td>拒绝</td></tr><tr><td>差异审批未完时改验收</td><td>拒绝，先撤回或完成审批</td></tr><tr><td>差异申请人自审</td><td>包括管理员在内均拒绝</td></tr><tr><td>重复最终审批或验收</td><td>不得重复入库或退款</td></tr><tr><td>财务超已收款退款</td><td>拒绝或按合法范围要求重新核对</td></tr><tr><td>关联退货未完成就结案</td><td>拒绝</td></tr><tr><td>修改密码后使用旧令牌</td><td>后续请求应要求重新登录</td></tr><tr><td>改菜单后直接越权调用接口</td><td>后端仍应拒绝</td></tr></tbody></table></div>
+<p>本地最近一次完整后端回归为372项通过；相关前端构建及模拟接口浏览器操作也已验证。该结果用于说明当前版本的验证基础，不替代目标服务器部署后的账号、真实配置、数据量和端到端验收。</p>
+<h2 id="section-91">三十 常见问题与排查</h2>
+<div class="table-wrap"><table><thead><tr><th>现象</th><th>优先检查</th></tr></thead><tbody><tr><td>销售经理看不到报价审批</td><td>是否进入报价审批页、是否为指定节点、部门和角色是否有效、报价是否过期</td></tr><tr><td>审批仍显示旧状态</td><td>当前列表是否刷新，后端是否已重启到新包，是否打开了旧浏览器页</td></tr><tr><td>提示轮次变化</td><td>报价已撤回重提或进入新轮次，刷新并重新填写本轮意见</td></tr><tr><td>提示验收版本冲突</td><td>有其他保存操作，关闭并刷新，核对最新累计数后再提交</td></tr><tr><td>合同不能关联订单</td><td>同客户、查看权限、审批有效、执行中及签署条件是否满足</td></tr><tr><td>订单已确认但不能发货</td><td>剩余待发数量、库存、先款后货的收款条件和账号角色</td></tr><tr><td>已发货仍有操作入口</td><td>全部发完应是查看物流；登记签收仍是合法后续操作</td></tr><tr><td>退货列表没有待验收单</td><td>退货是否审核通过，是否已进入差异审批或已完成验收</td></tr><tr><td>差异结案入口不出现</td><td>是否先保存逐项实收与合格数量，是否确有未收数量，当前状态和权限是否允许</td></tr><tr><td>退货后还不能关闭工单</td><td>当前关联申请是否仍待审核、待收货、差异待审或待退款</td></tr><tr><td>显示没有历史成交价</td><td>是否已有适用的已确认订单，而不只是报价或草稿</td></tr><tr><td>收款与销售额不相等</td><td>指标日期和口径不同，核对有效收款、退款和已验收退货</td></tr><tr><td>下拉框打开较慢</td><td>来源报价或订单选项可能全量加载，应关注数据量并考虑远程检索优化</td></tr><tr><td>某些菜单只有说明页</td><td>已有菜单配置但未配置实际业务页面，不能当作接口故障</td></tr><tr><td>更新后接口报错或缺字段</td><td>数据库迁移、后端JAR和前端版本是否配套</td></tr></tbody></table></div>
+<h2 id="section-92">三十一 维护原则与后续完善方向</h2>
+<p>正式维护时，先确认真实业务事实，再修正数据。未知的历史时间、银行凭证、签收和审批结果不应为了展示完整而随意补造。已有历史兼容标识和空值应保留其含义，通过核实后的业务操作补充。</p>
+<p>当前可继续完善的方向包括来源报价及售后订单下拉框的远程搜索与分页、大数据量性能及索引评估、目标部署环境的完整角色实测，以及按业务需求对接外部通知、物流、电子签章或支付服务。这些方向不应在验收时被描述成已经上线的能力。</p>
+<p>项目内部分较早的模块文档保留了当时阶段的实现说明，与当前代码可能不同。本说明覆盖截至060号迁移的当前功能；后续增加或修改业务时，应同步维护模块规则、接口字段、数据库迁移、操作指引和回归用例。</p>
+<h2 id="section-93">附录 维护人员核对索引</h2>
+<div class="table-wrap"><table><thead><tr><th>需要核对的内容</th><th>优先查看的实现位置</th></tr></thead><tbody><tr><td>页面入口和菜单</td><td><code>frontend/src/router/index.js</code>、前端导航和权限工具</td></tr><tr><td>角色及数据范围</td><td><code>backend/src/main/java/com/crm/auth/BusinessAccess.java</code>、<code>DataScope.java</code></td></tr><tr><td>报价版本和轮次</td><td><code>backend/src/main/java/com/crm/quotation/QuotationService.java</code>及Mapper</td></tr><tr><td>报价历史处理筛选</td><td><code>backend/src/main/java/com/crm/common/ListPageSql.java</code></td></tr><tr><td>线索转客户与跟进继承</td><td><code>backend/src/main/java/com/crm/lead/LeadService.java</code>、跟进Mapper与Service</td></tr><tr><td>合同有效审批及执行</td><td><code>backend/src/main/java/com/crm/approval/ContractApprovalService.java</code>、合同订单关联服务</td></tr><tr><td>订单与价格授权</td><td><code>backend/src/main/java/com/crm/pricing/PricingService.java</code></td></tr><tr><td>库存占用和交付</td><td><code>backend/src/main/java/com/crm/inventory/InventoryService.java</code></td></tr><tr><td>退货 实收 差异及结算</td><td><code>backend/src/main/java/com/crm/returns/ReturnService.java</code>及Mapper</td></tr><tr><td>售后历次申请</td><td><code>backend/src/main/java/com/crm/fulfillment/OperationsService.java</code>及Mapper</td></tr><tr><td>应收与授信</td><td><code>backend/src/main/java/com/crm/account</code>、<code>backend/src/main/java/com/crm/credit</code></td></tr><tr><td>统一页面时间</td><td><code>frontend/src/utils/date-time.js</code></td></tr><tr><td>分页状态</td><td><code>frontend/src/utils/list-pagination.js</code>、后端<code>ListPages</code>及<code>ListPageSql</code></td></tr><tr><td>最新保护字段迁移</td><td><code>057</code>至<code>060</code>号数据库迁移脚本</td></tr></tbody></table></div>
+<p>登录页快捷账号配置位于<code>frontend/src/config/login-shortcuts.js</code>。其中包括管理员、销售经理、销售、财务、运营、商品管理员、订单专员、企业负责人、仓储和售后入口。账号姓名、实际密码、部门和有效状态可能随员工维护改变，应由管理员按当前数据库核实，不将快捷账号当作永久生产凭证。</p><p class="foot">慕安CRM系统功能与使用说明　2026年11月24日</p></main></div>
+<script>
+function filterSections(value){document.querySelectorAll('nav a').forEach(a=>a.hidden=!a.textContent.includes(value.trim()))}
+const observer=new IntersectionObserver(entries=>{entries.forEach(entry=>{if(entry.isIntersecting){document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('current',a.hash==='#'+entry.target.id))}})},{rootMargin:'0px 0px -65% 0px'});document.querySelectorAll('main h2,main h3').forEach(h=>observer.observe(h));
+</script></body></html>

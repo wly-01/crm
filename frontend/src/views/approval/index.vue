@@ -1,6 +1,6 @@
 <template>
  <div class="approval-page">
-  <header><div><h1>业务审批中心</h1><p>按业务单据审批价格、退货和退款授权，处理结果同步原业务。</p></div><el-button v-if="canInventory" @click="inventoryVisible=true">库存调整审批</el-button><el-button @click="advanced=true">规则、代办与统计</el-button><el-button @click="load">刷新</el-button><el-button type="primary" @click="router.push('/order/sales')">前往订单发起申请</el-button></header>
+  <header><div><h1>订单审批</h1><p>按业务单据审批价格、退货和退款授权，处理结果同步原业务。</p></div><el-button @click="router.push('/approval/contracts')">前往合同审批</el-button><el-button v-if="canInventory" @click="inventoryVisible=true">库存调整审批</el-button><el-button @click="advanced=true">规则、代办与统计</el-button><el-button @click="load">刷新</el-button><el-button type="primary" @click="router.push('/order/sales')">前往订单发起申请</el-button></header>
   <el-alert title="审批按提交时保存的规则逐级流转，全部节点通过后才进入后续业务。代办不扩大数据权限；超时只提醒、不自动批准。可在“规则、代办与统计”中查看当前规则。" type="info" show-icon :closable="false"/>
   <section class="panel">
    <el-tabs v-model="tab" @tab-change="load"><el-tab-pane label="待我审批" name="todo"/><el-tab-pane label="我发起的" name="mine"/><el-tab-pane label="我已处理" name="done"/><el-tab-pane label="全部审批（管理范围）" name="all"/></el-tabs>
@@ -17,6 +17,7 @@
     <el-alert v-if="detail.legacy" title="该记录没有业务关联和明确的审批人，仅保留原始信息，不推断历史流程，也不能继续审批。" type="info" :closable="false"/>
     <el-descriptions :column="2" border><el-descriptions-item label="申请人">{{detail.applicant || '历史未记录'}}</el-descriptions-item><el-descriptions-item label="审批人">{{detail.approver_name || '待符合条件的人员处理'}}</el-descriptions-item><el-descriptions-item label="申请时间">{{time(detail.created_at)}}</el-descriptions-item><el-descriptions-item label="处理人 / 时间">{{detail.reviewer_name || '—'}} / {{time(detail.reviewed_at)}}</el-descriptions-item><el-descriptions-item label="原订单成交额">{{money(detail.before_amount)}}</el-descriptions-item><el-descriptions-item :label="detail.business_type==='REFUND'?'结算授权上限':'本次申请金额'">{{money(detail.requested_amount)}}</el-descriptions-item><el-descriptions-item label="申请原因" :span="2">{{detail.reason || '历史未记录'}}</el-descriptions-item><el-descriptions-item v-if="detail.opinion" label="处理说明" :span="2">{{detail.opinion}}</el-descriptions-item></el-descriptions>
     <template v-if="snapshot"><h3>提交时的业务快照</h3><p>客户：{{snapshot.customer}} · 订单状态：{{snapshot.status}} · 商品原价：{{money(snapshot.original)}} · 当时成交额：{{money(snapshot.payable)}}</p><el-table :data="snapshot.items || []" size="small" max-height="250"><el-table-column prop="product_name" label="商品"/><el-table-column prop="quantity" label="数量" width="100"/><el-table-column label="成交 / 退货减免金额" width="180"><template #default="{row}">{{money(row.refund_amount ?? row.payable_amount)}}</template></el-table-column></el-table></template>
+    <template v-if="snapshot?.difference"><el-alert title="本次审批按实收数量结束退货差异。通过后只将合格品入库；未收到的数量不退款，并释放可退数量。非零实收仍需后续退款授权，实际零收货则直接结束退货。" type="warning" :closable="false"/><p>原申请金额 {{money(snapshot.difference.originalAmount)}}　核定金额 {{money(snapshot.difference.amount)}}</p><el-table :data="snapshot.difference.items"><el-table-column prop="productName" label="商品"/><el-table-column prop="quantity" label="申请退货"/><el-table-column prop="received" label="实际收到"/><el-table-column prop="good" label="合格"/><el-table-column prop="missing" label="未收到"/><el-table-column label="按实收核定"><template #default="{row}">{{money(row.amount)}}</template></el-table-column></el-table></template>
     <el-alert v-if="detail.business_type==='REFUND'" style="margin-top:15px" title="本次批准的是退货结算授权，总额为上限。实际现金退款仍受已收款与当前结算范围校验；批准不会自动转账，也不会标记已退款。" type="warning" :closable="false"/>
     <p v-if="detail.currentOrder" class="muted">原订单当前状态：{{detail.currentOrder.status}}，当前成交额 {{money(detail.currentOrder.amount)}} <el-button link type="primary" @click="openBusiness">查看原业务</el-button></p>
     <el-alert v-if="detail.business_type==='CREDIT'" title="授信例外仅授权该订单按提交时风险确认，不提高客户额度、不自动确认或发货。订单、政策或应收风险变化后需重新评估；任何人不能自审或重复完成两级。" type="warning" :closable="false"/><el-descriptions v-if="snapshot?.credit" :column="3" border style="margin-top:15px"><el-descriptions-item label="提交时额度">{{money(snapshot.credit.limit)}}</el-descriptions-item><el-descriptions-item label="当时客户欠款">{{money(snapshot.credit.exposure)}}</el-descriptions-item><el-descriptions-item label="当时逾期欠款">{{money(snapshot.credit.overdue)}}</el-descriptions-item><el-descriptions-item label="确认后预计欠款">{{money(snapshot.credit.projected)}}</el-descriptions-item></el-descriptions>
@@ -31,6 +32,7 @@
  </div>
 </template>
 <script setup>
+import {formatDateTime} from '@/utils/date-time'
 import {ref,computed,watch,onMounted,onBeforeUnmount} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import {ElMessage,ElMessageBox} from 'element-plus'
@@ -40,18 +42,18 @@ import InventoryApprovals from '../product/InventoryApprovals.vue'
 import {useUserStore} from '@/store/user'
 const userStore=useUserStore(),inventoryVisible=ref(false)
 const canInventory=computed(()=>userStore.userInfo?.roleCodes?.some(r=>['ROLE_ADMIN','ROLE_SALES_DIRECTOR','ROLE_PRODUCT_ADMIN'].includes(r)))
-const advanced=ref(false),onlyOverdue=ref(false),onlyEscalated=ref(false),roleLabels={MANAGER:'销售经理',DIRECTOR:'销售总监',FINANCE:'财务人员',ADMIN:'系统管理员'}
+const advanced=ref(false),onlyOverdue=ref(false),onlyEscalated=ref(false),roleLabels={OWNER:'企业负责人',MANAGER:'销售经理',DIRECTOR:'销售总监',FINANCE:'财务人员',ADMIN:'系统管理员'}
 const router=useRouter(),route=useRoute(),tab=ref('todo'),rows=ref([]),loading=ref(false),busy=ref(false),error=ref(''),keyword=ref(''),type=ref(''),status=ref(''),page=ref(1),visible=ref(false),detail=ref(null),opinion=ref(''),assignee=ref()
 watch(()=>route.query.inventoryId,id=>{if(id&&canInventory.value)inventoryVisible.value=true})
 let generation=0,viewGeneration=0
 const refreshTimer=setInterval(()=>{if(document.visibilityState==='visible'&&!busy.value&&!visible.value&&!advanced.value&&!inventoryVisible.value)load()},60000)
 onBeforeUnmount(()=>{clearInterval(refreshTimer);generation++;viewGeneration++})
-const types=['订单价格审批','确认订单改价','退货审核','退款授权','授信例外审批'],statuses=['审批中','已通过','已执行','已驳回','已撤回','已失效']
+const types=['订单价格审批','确认订单改价','退货审核','退货差异结案','退款授权','授信例外审批'],statuses=['审批中','已通过','已执行','已驳回','已撤回','已失效']
 const filtered=computed(()=>rows.value.filter(r=>(!onlyOverdue.value||r.overdue)&&(!onlyEscalated.value||r.escalated)&&(!type.value||r.type===type.value)&&(!status.value||r.status===status.value)&&(!keyword.value||[r.title,r.order_no,r.customer_name,r.applicant].some(s=>String(s||'').includes(keyword.value)))))
 const paged=computed(()=>filtered.value.slice((page.value-1)*12,page.value*12))
 const snapshot=computed(()=>{try{return typeof detail.value?.snapshot==='string'?JSON.parse(detail.value.snapshot):detail.value?.snapshot}catch{return null}})
 const money=v=>v===null||v===undefined?'—':'¥'+Number(v).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})
-const time=v=>v?String(v).replace('T',' ').substring(0,19):'—'
+const time=formatDateTime
 const waiting=v=>{const n=Math.max(0,Date.now()-new Date(v).getTime());return n>=86400000?Math.floor(n/86400000)+'天':Math.floor(n/3600000)+'小时'}
 const statusType=s=>s==='已通过'||s==='已执行'?'success':s==='已驳回'?'danger':s==='审批中'?'warning':'info'
 async function load(){const seq=++generation;loading.value=true;error.value='';rows.value=[];try{const r=await request.get('/approvals',{params:{tab:tab.value},silent:true});if(seq===generation)rows.value=r.data}catch(e){if(seq===generation)error.value=e.response?.data?.message||'审批列表加载失败，请重试'}finally{if(seq===generation)loading.value=false}}

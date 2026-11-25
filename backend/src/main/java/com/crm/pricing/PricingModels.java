@@ -18,7 +18,11 @@ public final class PricingModels {
  }
  public record Line(Long productId,Integer quantity) {}
  public record BundleLine(Long bundleId,Integer quantity) {}
- public record OrderRequest(Long customerId,List<Line> items,List<BundleLine> bundles,List<Long> promotionIds,BigDecimal manualAmount,String reason) {}
+ public record OrderRequest(Long customerId,List<Line> items,List<BundleLine> bundles,List<Long> promotionIds,BigDecimal manualAmount,String reason,Long contractId,java.time.LocalDate orderDate,Long quotationId) {
+  public OrderRequest(Long customerId,List<Line> items,List<BundleLine> bundles,List<Long> promotionIds,BigDecimal manualAmount,String reason,Long contractId,java.time.LocalDate orderDate){this(customerId,items,bundles,promotionIds,manualAmount,reason,contractId,orderDate,null);}
+  public OrderRequest(Long customerId,List<Line> items,List<BundleLine> bundles,List<Long> promotionIds,BigDecimal manualAmount,String reason,Long contractId){this(customerId,items,bundles,promotionIds,manualAmount,reason,contractId,null);}
+  public OrderRequest(Long customerId,List<Line> items,List<BundleLine> bundles,List<Long> promotionIds,BigDecimal manualAmount,String reason){this(customerId,items,bundles,promotionIds,manualAmount,reason,null,null);}
+ }
  @Data public static class Item {
   private Long productId; private String productName,unit,bundleName;
   private int quantity; private BigDecimal originalPrice,dealPrice,originalAmount,payableAmount,discountAmount;

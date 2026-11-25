@@ -8,7 +8,7 @@ import java.util.List;
 
 @Mapper
 public interface AuthMapper {
-    @Select("SELECT id,name,employee_no AS employeeNo,status,employment_status AS employmentStatus FROM sys_employee WHERE id=#{id}")
+    @Select("SELECT id,name,employee_no AS employeeNo,password_hash AS passwordHash,status,employment_status AS employmentStatus FROM sys_employee WHERE id=#{id}")
     LoginEmployee sessionEmployee(Long id);
     @Select("SELECT COUNT(*) FROM crm_lead WHERE owner_id=#{id} AND in_pool=0 AND status<>'已转化'")
     int pendingLeads(Long id);
@@ -64,6 +64,9 @@ public interface AuthMapper {
 
     @Select("SELECT password_hash AS passwordHash FROM sys_employee WHERE id = #{id}")
     String findPasswordHashById(Long id);
+
+    @Select("SELECT COUNT(*) FROM sys_employee WHERE id<>#{id} AND (username=#{phone} OR mobile=#{phone})")
+    int conflictingPhone(Long id, String phone);
 
     @Update("""
         UPDATE sys_employee SET name=#{name}, mobile=#{phone}, username=#{phone},

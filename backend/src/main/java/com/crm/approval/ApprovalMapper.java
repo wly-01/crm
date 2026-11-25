@@ -8,14 +8,14 @@ public interface ApprovalMapper {
 
     @Select("""
         SELECT id, type, title, applicant, status,
-               DATE_FORMAT(created_at,'%Y-%m-%d %H:%i') AS applyTime
+               DATE_FORMAT(created_at,'%Y-%m-%d %H:%i:%s') AS applyTime
         FROM crm_approval ORDER BY id DESC
         """)
     List<Approval> findAll();
 
     @Select("""
         SELECT id, type, title, applicant, status,
-               DATE_FORMAT(created_at,'%Y-%m-%d %H:%i') AS applyTime
+               DATE_FORMAT(created_at,'%Y-%m-%d %H:%i:%s') AS applyTime
         FROM crm_approval WHERE id = #{id}
         """)
     Approval findById(Long id);

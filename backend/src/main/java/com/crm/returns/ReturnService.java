@@ -24,16 +24,16 @@ public class ReturnService {
  public record Line(Long productId,Integer quantity) {}
  public record Application(String requestKey,String reason,List<Line> items,BigDecimal expectedAmount) {}
  public record Review(boolean approved,String reason,Integer expectedStep) {public Review(boolean approved,String reason){this(approved,reason,null);}}
- public record InspectionLine(Long productId,Integer goodQuantity) {}
- public record Inspection(String reason,List<InspectionLine> items) {}
+ public record InspectionLine(Long productId,Integer receivedQuantity,Integer goodQuantity) {}
+ public record Inspection(String reason,List<InspectionLine> items,Integer expectedRevision) {}
  public record Refund(String method,String referenceNo,String reason,BigDecimal cashAmount) { public Refund(String method,String referenceNo,String reason){this(method,referenceNo,reason,null);} }
  private static void check(boolean valid,String message){if(!valid)throw new BusinessException(message);}
  private static long id(Object v){return ((Number)v).longValue();}
  private static int n(Object v){return ((Number)v).intValue();}
  private static BigDecimal money(Object v){return new BigDecimal(v.toString());}
  private void reason(String value){check(value!=null && !value.isBlank() && value.length()<=500,"请填写500字以内的原因或处理说明");}
- public boolean canApply(){return pricing.canOrder();}
- public boolean canReview(){return access.admin() || access.director() || access.roleCodes().contains("ROLE_SALES_MANAGER");}
+ public boolean canApply(){return pricing.canOrder() || access.afterSales();}
+ public boolean canReview(){return access.admin() || access.enterpriseOwner() || access.director() || access.roleCodes().contains("ROLE_SALES_MANAGER");}
  public boolean canRefund(){return access.admin() || access.roleCodes().contains("ROLE_FINANCE");}
  private void permission(boolean valid){check(valid,"没有该操作权限");}
  private void readable(Long orderId){pricing.detail(orderId);}
@@ -65,14 +65,55 @@ public class ReturnService {
  @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void reviewClient(Long orderId,Long rid,Review r){permission(canReview());stage(orderId,rid,"待审核");approval.requireClientStep("RETURN",rid,r.expectedStep());review(orderId,rid,r);}
  @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void review(Long orderId,Long rid,Review r){permission(canReview());var row=stage(orderId,rid,"待审核");check(access.admin() || id(row.get("applicant_id"))!=access.employeeId(),"不能审核自己提交的退货申请");reason(r.reason());boolean finished=approval.returnDecision(orderId,rid,r.approved(),r.reason(),r.expectedStep());if(!r.approved()||finished)db.status(rid,r.approved()?"待收货":"已驳回");db.event(rid,r.approved()?(finished?"审核通过":"分级审核通过，等待下一级"):"审核驳回",r.reason().trim(),access.employeeId());}
  @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void inspect(Long orderId,Long rid,Inspection r){
-  permission(inventory.canShip());var originalReturn=stage(orderId,rid,"待收货");reason(r.reason());var items=db.items(rid);check(r.items()!=null && r.items().size()==items.size(),"请逐项填写本次退回商品的合格数量");var quantities=new TreeMap<Long,Integer>();for(var line:r.items()){check(line!=null && line.productId()!=null && line.goodQuantity()!=null && line.goodQuantity()>=0 && quantities.put(line.productId(),line.goodQuantity())==null,"验收商品不能重复，合格数量须为非负整数");}
-  for(var item:items){Long pid=id(item.get("product_id"));check(quantities.containsKey(pid) && quantities.get(pid)<=n(item.get("quantity")),"合格数量不能超过申请退货数量");}
-  for(var e:quantities.entrySet()){
-   var p=stock.lockProduct(e.getKey());check(p!=null,"产品已删除，请先恢复产品资料");check(p.get("stock")!=null,"实物库存未登记，请先盘点后验收");long after=id(p.get("stock"))+e.getValue();check(after<=Integer.MAX_VALUE,"入库后超过库存上限");
-   db.inspect(rid,e.getKey(),e.getValue());var log=new HashMap<String,Object>();log.put("productId",e.getKey());log.put("productName",p.get("name"));log.put("action","退货验收");log.put("before",p.get("stock"));log.put("after",after);log.put("reservedBefore",p.get("reserved_stock"));log.put("reservedAfter",p.get("reserved_stock"));log.put("orderId",orderId);log.put("reason","退货单#"+rid+"；合格入库"+e.getValue()+"件，验收说明见退货记录");log.put("operatorId",access.employeeId());stock.log(log);if(e.getValue()>0)stock.stock(e.getKey(),(int)after,n(p.get("reserved_stock")));
-  }
-  db.status(rid,"待退款");db.event(rid,"收货验收",r.reason().trim(),access.employeeId());approval.business("REFUND",db.lockOrder(orderId),rid,id(originalReturn.get("applicant_id")),money(originalReturn.get("refund_amount")),"退货验收完成，申请退款或冲减欠款授权；"+r.reason());
+  permission(inventory.canShip());var originalReturn=stage(orderId,rid,"待收货");check(r.expectedRevision()!=null&&r.expectedRevision()==n(originalReturn.get("inspection_revision")),"验收数据已被其他人员更新或页面缺少版本，请关闭并刷新后重新核对，当前填写未保存");reason(r.reason());var items=db.items(rid);check(r.items()!=null && r.items().size()==items.size(),"请逐项填写本次退回商品的合格数量");var quantities=new TreeMap<Long,Integer>();var received=new TreeMap<Long,Integer>();for(var line:r.items()){check(line!=null && line.productId()!=null && line.receivedQuantity()!=null && line.goodQuantity()!=null && line.receivedQuantity()>=0 && line.goodQuantity()>=0 && line.goodQuantity()<=line.receivedQuantity() && quantities.put(line.productId(),line.goodQuantity())==null,"请填写实际收到数量和合格数量，合格数量不能超过实收，商品不能重复");received.put(line.productId(),line.receivedQuantity());}
+  for(var item:items){Long pid=id(item.get("product_id"));check(quantities.containsKey(pid) && received.get(pid)<=n(item.get("quantity")),"实际收到数量不能超过申请退货数量");}
+  boolean complete=items.stream().allMatch(item->received.get(id(item.get("product_id")))==n(item.get("quantity")));
+  String evidence=r.reason().trim()+"；累计验收："+items.stream().map(item->{Long pid=id(item.get("product_id"));return item.get("product_name")+" 应退"+item.get("quantity")+"，实收"+received.get(pid)+"，合格"+quantities.get(pid)+"，不合格"+(received.get(pid)-quantities.get(pid));}).collect(java.util.stream.Collectors.joining("；"));
+  for(var item:items){Long pid=id(item.get("product_id"));db.inspect(rid,pid,received.get(pid),quantities.get(pid));}
+  db.inspectionVersion(rid);
+  if(!complete){db.event(rid,"收货差异暂存",evidence,access.employeeId());return;}
+  restock(orderId,rid,quantities);
+  db.status(rid,"待退款");db.event(rid,"收货验收",evidence,access.employeeId());approval.business("REFUND",db.lockOrder(orderId),rid,id(originalReturn.get("applicant_id")),money(originalReturn.get("refund_amount")),"退货验收完成，申请退款或冲减欠款授权；"+r.reason());
  }
+ private void restock(Long orderId,Long rid,SortedMap<Long,Integer> quantities){
+  for(var e:quantities.entrySet()){
+   if(e.getValue()==0)continue;
+   var p=stock.lockProduct(e.getKey());check(p!=null,"产品已删除，请先恢复产品资料");check(p.get("stock")!=null,"实物库存未登记，请先盘点后验收");long after=id(p.get("stock"))+e.getValue();check(after<=Integer.MAX_VALUE,"入库后超过库存上限");
+   var log=new HashMap<String,Object>();log.put("productId",e.getKey());log.put("productName",p.get("name"));log.put("action","退货验收");log.put("before",p.get("stock"));log.put("after",after);log.put("reservedBefore",p.get("reserved_stock"));log.put("reservedAfter",p.get("reserved_stock"));log.put("orderId",orderId);log.put("reason","退货单#"+rid+"；合格入库"+e.getValue()+"件，验收说明见退货记录");log.put("operatorId",access.employeeId());stock.log(log);if(e.getValue()>0)stock.stock(e.getKey(),(int)after,n(p.get("reserved_stock")));
+  }
+ }
+ public record DifferenceRequest(String reason,BigDecimal expectedAmount,Integer expectedRevision){}
+ private boolean canRequestDifference(){return inventory.canShip()||canApply();}
+ private Map<String,Object> differenceCalculation(Long orderId,Map<String,Object> ret){
+  Long rid=id(ret.get("id"));var items=db.items(rid);var options=db.options(orderId);var rows=new ArrayList<Map<String,Object>>();BigDecimal amount=BigDecimal.ZERO;boolean shortReceipt=false;long count=0;
+  for(var item:items){check(item.get("received_quantity")!=null&&item.get("good_quantity")!=null,"请先逐项登记实际收到数量和合格数量，并暂存验收结果");
+   int requested=n(item.get("quantity")),received=n(item.get("received_quantity")),good=n(item.get("good_quantity"));check(received>=0&&received<=requested&&good>=0&&good<=received,"验收数量不一致，请重新核对");shortReceipt|=received<requested;count+=received;
+   var basis=options.stream().filter(o->id(o.get("product_id"))==id(item.get("product_id"))).findFirst().orElseThrow(()->new BusinessException("退货商品的原成交记录缺失"));
+   int prior=n(basis.get("claimed_quantity"))-requested;BigDecimal priorAmount=money(basis.get("claimed_amount")).subtract(money(item.get("refund_amount")));
+   BigDecimal settled=money(basis.get("deal_amount")).multiply(BigDecimal.valueOf((long)prior+received)).divide(BigDecimal.valueOf(n(basis.get("ordered_quantity"))),2,RoundingMode.HALF_UP).subtract(priorAmount);
+   check(prior>=0&&settled.signum()>=0&&settled.compareTo(money(item.get("refund_amount")))<=0,"历史退货分摊不一致，请核对后再结案");
+   var row=new HashMap<String,Object>();row.put("productId",item.get("product_id"));row.put("productName",item.get("product_name"));row.put("quantity",requested);row.put("received",received);row.put("good",good);row.put("bad",received-good);row.put("missing",requested-received);row.put("amount",settled);rows.add(row);amount=amount.add(settled);
+  }
+  check(shortReceipt,"商品已全部收齐，请使用正常验收流程");return Map.of("items",rows,"amount",amount,"originalAmount",ret.get("refund_amount"),"revision",ret.get("inspection_revision"),"receivedCount",count);
+ }
+ public Map<String,Object> differenceInfo(Long orderId,Long rid){
+  readable(orderId);var ret=db.list(orderId).stream().filter(r->id(r.get("id"))==rid).findFirst().orElseThrow(()->new BusinessException("退货单不存在"));
+  var result=new HashMap<String,Object>();result.put("status",ret.get("status"));result.put("closed",ret.get("difference_closed"));result.put("amount",ret.get("difference_amount"));result.put("reason",ret.get("difference_reason"));result.put("canRequest",false);
+  if("待收货".equals(ret.get("status"))){var items=db.items(rid);boolean ready=items.stream().allMatch(i->i.get("received_quantity")!=null&&i.get("good_quantity")!=null)&&items.stream().anyMatch(i->n(i.get("received_quantity"))<n(i.get("quantity")));if(ready){result.put("preview",differenceCalculation(orderId,ret));result.put("canRequest",canRequestDifference());}}
+  var a=approval.latest("RETURN_DIFFERENCE",rid);result.put("approval",approval.summary(a));result.put("canWithdraw",a!=null&&"差异待审批".equals(ret.get("status"))&&"审批中".equals(a.get("status"))&&id(a.get("applicant_id"))==access.employeeId());return result;
+ }
+ @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void requestDifference(Long orderId,Long rid,DifferenceRequest r){
+  permission(canRequestDifference());var ret=stage(orderId,rid,"待收货");reason(r.reason());var preview=differenceCalculation(orderId,ret);check(r.expectedRevision()!=null&&r.expectedRevision()==n(ret.get("inspection_revision"))&&r.expectedAmount()!=null&&r.expectedAmount().compareTo((BigDecimal)preview.get("amount"))==0,"验收数量或核定金额已变化，请重新打开差异结案申请");
+  db.requestDifference(rid,r.reason().trim(),(BigDecimal)preview.get("amount"),approval.encode(preview));approval.business("RETURN_DIFFERENCE",db.lockOrder(orderId),rid,access.employeeId(),(BigDecimal)preview.get("amount"),r.reason());db.event(rid,"申请差异结案",r.reason().trim()+"；原申请金额"+ret.get("refund_amount")+"；按实收核定"+preview.get("amount")+"；待审批，不入库不退款",access.employeeId());
+ }
+ @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void differenceDecision(Long orderId,Long rid,boolean pass,String why,Integer expectedStep){
+  var ret=stage(orderId,rid,"差异待审批");reason(why);var a=approval.latest("RETURN_DIFFERENCE",rid);check(a!=null&&"审批中".equals(a.get("status")),"差异审批已处理，请刷新");check(id(a.get("applicant_id"))!=access.employeeId(),"差异结案申请人不能自审");check(expectedStep==null||expectedStep==n(a.get("current_step")),"审批节点已变化，请刷新");var preview=differenceCalculation(orderId,ret);check(money(ret.get("difference_amount")).compareTo((BigDecimal)preview.get("amount"))==0,"差异核定金额已变化，请重新申请");
+  boolean finished=approval.decide(a,pass,why);if(!pass){db.status(rid,"待收货");db.event(rid,"差异结案驳回",why,access.employeeId());return;}if(!finished){db.event(rid,"差异结案分级通过",why,access.employeeId());return;}
+  var counts=new TreeMap<Long,Integer>();for(var row:(List<Map<String,Object>>)preview.get("items")){counts.put(id(row.get("productId")),n(row.get("good")));db.settleDifferenceLine(rid,id(row.get("productId")),money(row.get("amount")));}restock(orderId,rid,counts);
+  BigDecimal amount=(BigDecimal)preview.get("amount");boolean empty=((Number)preview.get("receivedCount")).longValue()==0;db.closeDifference(rid,amount,empty?"已完成":"待退款");approval.executed(id(a.get("id")),"差异核定已执行，仅合格品入库，未收到数量不退款并释放可退数量");db.event(rid,"差异结案通过",why+"；核定金额"+amount+"；"+(empty?"零收货直接结束，无入库及退款":"合格品已入库，等待退款授权"),access.employeeId());
+  if(!empty)approval.business("REFUND",db.lockOrder(orderId),rid,id(ret.get("applicant_id")),amount,"差异结案通过，按实际退回数量核定退款或冲减欠款；"+why);
+ }
+ @Transactional public void withdrawDifference(Long orderId,Long rid,String why){stage(orderId,rid,"差异待审批");reason(why);approval.cancelBusiness("RETURN_DIFFERENCE",rid,why);db.status(rid,"待收货");db.event(rid,"撤回差异结案",why,access.employeeId());}
  @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void refund(Long orderId,Long rid,Refund r){
   permission(canRefund());var row=stage(orderId,rid,"待退款");reason(r.reason());
   BigDecimal total=money(row.get("refund_amount"));var plan=accounts.settlement(orderId,total);BigDecimal cash=r.cashAmount()==null?(BigDecimal)plan.get("defaultCash"):r.cashAmount();

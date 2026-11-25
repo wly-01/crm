@@ -21,7 +21,7 @@
           </template>
         </el-table-column>
         <el-table-column prop="memberCount" label="成员数" width="100" />
-        <el-table-column prop="createTime" label="创建时间" width="160" />
+        <el-table-column prop="createTime" label="创建时间" width="160"  :formatter="dateTimeCell"/>
         <el-table-column label="操作" width="200" fixed="right">
           <template #default="{ row }">
             <el-button size="small" type="primary" link @click="openDialog(row)">添加子部门</el-button>
@@ -72,6 +72,7 @@
 </template>
 
 <script setup>
+import {dateTimeCell} from '@/utils/date-time'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Plus } from '@element-plus/icons-vue'

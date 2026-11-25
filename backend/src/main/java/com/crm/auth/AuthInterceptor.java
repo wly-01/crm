@@ -35,6 +35,7 @@ public class AuthInterceptor implements HandlerInterceptor {
             user.setEmployeeId(Long.valueOf(claims.getSubject()));
             var employee=authMapper.sessionEmployee(user.getEmployeeId());
             if (employee==null) return unauthorized(response,"员工不存在");
+            if (!jwtUtil.currentCredentials(claims, employee.getPasswordHash())) return unauthorized(response,"密码已变更或登录凭证已失效，请重新登录");
             if(employee.getStatus()!=1 || employee.getEmploymentStatus()!=1) return unauthorized(response,"账号已停用，请联系管理员");
             user.setEmployeeNo(claims.get("employeeNo", String.class));
             user.setName(claims.get("name", String.class));

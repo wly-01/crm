@@ -15,6 +15,7 @@ import java.util.List;
 public class LeadService {
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private final LeadMapper mapper;
+    private final com.crm.customer.FollowMapper followRecords;
     private final com.crm.auth.DataScope scope;
     private final com.crm.auth.BusinessAccess access;
     private final com.crm.auth.AuthMapper employees;
@@ -66,6 +67,8 @@ public class LeadService {
         lead.setStatus("已转化");
         mapper.update(lead);
         mapper.conversionLink(id,customer.getId());
+        followRecords.inheritLeadFollows(id,customer.getId(),customer.getName());
+        followRecords.touchCustomer(customer.getId());
         return customer;
     }
 
@@ -156,6 +159,7 @@ public class LeadService {
 
     @Transactional
     public void delete(Long id) {
+        if(followRecords.leadHistory(id)>0)throw new BusinessException("线索已有跟进记录，请保留业务历史，不能删除");
         access.requireOperator();
         detail(id);
         mapper.delete(id);

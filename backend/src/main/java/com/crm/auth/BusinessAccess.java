@@ -15,12 +15,15 @@ public class BusinessAccess {
     public List<String> roles() { return mapper.findRolesByEmployeeId(employeeId()); }
     public List<String> roleCodes() { return LoginContext.get().isHandoverOnly() ? List.of() : mapper.findRoleCodesByEmployeeId(employeeId()); }
     public boolean admin() { return roleCodes().contains("ROLE_ADMIN"); }
+    public boolean enterpriseOwner() { return roleCodes().contains("ROLE_ENTERPRISE_OWNER"); }
+    public boolean warehouse() { return roleCodes().contains("ROLE_WAREHOUSE"); }
+    public boolean afterSales() { return roleCodes().contains("ROLE_AFTER_SALES"); }
     public boolean director() { return roleCodes().contains("ROLE_SALES_DIRECTOR"); }
     public boolean sales() { return roleCodes().stream().anyMatch(r->List.of("ROLE_SALESPERSON","ROLE_SALES_MANAGER","ROLE_SALES_DIRECTOR","ROLE_SALES").contains(r)); }
     public boolean canCreateLead() { return admin() || roleCodes().contains("ROLE_OPERATOR"); }
     public boolean canAssignPool() { return admin() || roleCodes().contains("ROLE_OPERATOR"); }
     public boolean operator() { return admin() || director() || roleCodes().contains("ROLE_OPERATOR") || roleCodes().contains("ROLE_SALES_MANAGER"); }
-    public boolean canReadLead(Long ownerId) { return admin() || director() || !roleCodes().contains("ROLE_SALES_MANAGER") && roleCodes().contains("ROLE_OPERATOR") || ownerId!=null && (Objects.equals(ownerId,employeeId()) || roleCodes().contains("ROLE_SALES_MANAGER") && scope.managedEmployees(employeeId()).contains(ownerId)); }
+    public boolean canReadLead(Long ownerId) { return admin() || enterpriseOwner() || director() || !roleCodes().contains("ROLE_SALES_MANAGER") && roleCodes().contains("ROLE_OPERATOR") || ownerId!=null && (Objects.equals(ownerId,employeeId()) || roleCodes().contains("ROLE_SALES_MANAGER") && scope.managedEmployees(employeeId()).contains(ownerId)); }
     public void requireOperator() {
         if (!operator()) throw new BusinessException("仅运营人员、销售管理人员或系统管理员可管理线索；线索池分配由运营负责");
     }
@@ -34,6 +37,12 @@ public class BusinessAccess {
         if (LoginContext.get().isHandoverOnly()) return
             method.equals("GET") && List.of("/api/auth/info","/api/leads","/api/leads/handover-targets").contains(path)
             || method.equals("POST") && List.of("/api/auth/logout","/api/leads/handover").contains(path);
+        if(path.startsWith("/api/fulfillment")) return admin() || enterpriseOwner() && method.equals("GET") || warehouse() || roleCodes().stream().anyMatch(r->List.of("ROLE_PRODUCT_ADMIN","ROLE_ORDER_SPECIALIST").contains(r));
+        if(path.startsWith("/api/after-sales")) return admin() || afterSales() || enterpriseOwner() && method.equals("GET");
+        // Dedicated operational roles use narrow endpoints, not sales/finance mutation APIs.
+        boolean established=roleCodes().stream().anyMatch(r->List.of("ROLE_ADMIN","ROLE_OPERATOR","ROLE_SALESPERSON","ROLE_SALES_MANAGER","ROLE_SALES_DIRECTOR","ROLE_FINANCE","ROLE_PRODUCT_ADMIN","ROLE_ORDER_SPECIALIST").contains(r));
+        if(!established && !enterpriseOwner() && (warehouse() || afterSales())) return path.startsWith("/api/auth/") || path.startsWith("/api/todos") && method.equals("GET");
+        if(!established && enterpriseOwner() && !method.equals("GET")) return path.startsWith("/api/auth/") || path.matches("/api/approvals/[0-9]+/approve") || path.matches("/api/contract-approvals/[0-9]+/review") || path.matches("/api/quotations/[0-9]+/(review|transfer)");
         if(path.startsWith("/api/credit/customers")) return allowed("/api/customers","GET") || allowed("/api/sales-orders","GET");
         if(path.equals("/api/leads") && method.equals("POST")) return canCreateLead();
         if(path.equals("/api/leads/pool/assign") && method.equals("POST")) return canAssignPool();
@@ -54,9 +63,9 @@ public class BusinessAccess {
             case "analytics" -> "data";
             case "customers", "contacts", "follows" -> "customer";
             case "credit" -> path.startsWith("/api/credit/orders/") ? "order" : "customer";
-            case "contracts", "payments", "pricing", "sales-orders", "attachments" -> "order";
+            case "quotations", "contracts", "payments", "pricing", "sales-orders", "attachments" -> "order";
             case "employees", "departments", "roles", "permissions" -> "setting";
-            case "approvals" -> "approval";
+            case "approvals", "contract-approvals" -> "approval";
             default -> null;
         };
         if (module == null || admin()) return true;

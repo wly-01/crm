@@ -18,7 +18,7 @@
       <el-alert v-if="userStore.userInfo?.handoverOnly" title="当前为离职交接模式：只能查看本人的线索并转交给同部门同事。" type="warning" :closable="false" />
       <el-table :data="pagedLeads" stripe v-loading="loading">
 
-        <el-table-column label="线索名称" min-width="250"><template #default="{row}"><div class="business-primary">{{row.name}}</div><p class="business-secondary">线索 #{{row.id}} · {{row.createTime}}</p></template></el-table-column>
+        <el-table-column label="线索名称" min-width="250"><template #default="{row}"><div class="business-primary">{{row.name}}</div><p class="business-secondary">线索 #{{row.id}} · {{formatDateTime(row.createTime)}}</p></template></el-table-column>
         <el-table-column prop="company" label="酒店/民宿" min-width="160" />
         <el-table-column prop="contact" label="联系方式" width="140" />
         <el-table-column prop="source" label="来源" width="130" />
@@ -30,8 +30,9 @@
         <el-table-column prop="ownerName" label="负责人" width="100" />
         <el-table-column v-if="canManage" prop="ownerEmployeeNo" label="员工编号" width="110" />
 
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="300" fixed="right">
           <template #default="{ row }">
+            <el-button v-if="!userStore.userInfo?.handoverOnly" link type="primary" @click="openFollows(row)">跟进记录</el-button>
             <el-button v-if="canEdit && row.status!=='已转化'" size="small" type="primary" link @click="openDialog(row)">{{ canManage ? '编辑 / 分配' : '编辑' }}</el-button>
             <el-button v-if="!userStore.userInfo?.handoverOnly && row.status!=='已转化'" size="small" type="success" link @click="convert(row)">转为客户</el-button>
             <el-button v-if="canManage && row.status!=='已转化'" size="small" type="warning" link @click="toPool(row)">入池</el-button>
@@ -44,6 +45,13 @@
       <el-pagination class="pager" background layout="total, prev, pager, next" :total="total" :page-size="pageSize" :current-page="page" @current-change="onPage" />
     </el-card>
 
+    <el-drawer v-model="leadFollowVisible" title="线索跟进" size="min(760px,96vw)" class="lead-follow-drawer">
+      <section class="lead-follow-summary"><div class="follow-eyebrow">LEAD ACTIVITY · 线索动态</div><h2>{{followTarget?.name}}</h2><p class="summary-company">{{followTarget?.company || '尚未填写酒店 / 民宿'}}</p><div class="summary-tags"><el-tag size="small" effect="light">{{followTarget?.status || '跟进中'}}</el-tag><span>负责人 · {{followTarget?.ownerName || '未分配'}}</span><span>线索 #{{followTarget?.id}}</span></div></section>
+      <div class="follow-section-head"><div><h3>跟进记录 <span class="record-count">{{leadFollows.length}}</span></h3><p>按沟通时间查看联系过程与后续安排</p></div><el-button v-if="canEdit&&followTarget?.status!=='已转化'" type="primary" :icon="Plus" @click="followDialog=true">新增跟进记录</el-button></div>
+      <el-empty v-if="!leadFollows.length" description="还没有跟进记录，记录一次沟通开始维护这条线索" :image-size="100"/>
+      <el-timeline v-else class="lead-follow-timeline"><el-timeline-item v-for="(f,index) in leadFollows" :key="f.id" placement="top" :timestamp="formatDateTime(f.time)" :type="index===0?'primary':'info'" :hollow="index!==0"><article class="lead-follow-card"><header><div class="record-author"><span class="author-avatar">{{(f.owner || '员').slice(0,1)}}</span><strong>{{f.owner || '未记录人员'}}</strong></div><el-tag size="small" effect="plain">{{f.method || '沟通记录'}}</el-tag></header><p class="record-content">{{f.content}}</p><div class="record-meta"><span><span class="meta-label">对接人</span>{{f.contactPerson || '未记录'}}</span><el-tag v-if="f.result" :type="f.result==='有意向'||f.result==='已成交'?'success':f.result==='结束跟进'?'info':'primary'" size="small" effect="light">{{f.result}}</el-tag></div><div v-if="f.nextContactAt" class="next-follow"><span class="next-follow-icon">◷</span><div><span class="next-follow-label">下次跟进</span><strong>{{formatDateTime(f.nextContactAt)}}</strong></div></div></article></el-timeline-item></el-timeline>
+    </el-drawer>
+    <FollowRecordDialog v-model="followDialog" :target="{kind:'lead',id:followTarget?.id,name:followTarget?.name}" @saved="reloadFollows" />
     <!-- 新建/编辑弹窗 -->
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑线索' : '新建线索'" width="520px">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="90px">
@@ -86,6 +94,8 @@
 </template>
 
 <script setup>
+import {formatDateTime} from '@/utils/date-time'
+import FollowRecordDialog from '@/components/FollowRecordDialog.vue'
 import { computed, watch } from 'vue'
 import BusinessHeader from '@/components/BusinessHeader.vue'
 import BusinessTabs from '@/components/BusinessTabs.vue'
@@ -101,6 +111,9 @@ import { Search, Plus } from '@element-plus/icons-vue'
 import { listLeads, createLead, updateLead, deleteLead, leadToPool } from '@/api/business'
 import { createCustomer } from '@/api/business'
 import request from '@/utils/request'
+const leadFollowVisible=ref(false),followDialog=ref(false),followTarget=ref(null),leadFollows=ref([])
+async function openFollows(row){followTarget.value=row;leadFollows.value=[];try{leadFollows.value=(await request.get('/leads/'+row.id+'/follows')).data;leadFollowVisible.value=true}catch{}}
+async function reloadFollows(){await openFollows(followTarget.value);await load()}
 const assignees = ref([])
 
 const route = useRoute()
@@ -137,6 +150,7 @@ const load = async () => {
     leads.value = data
 
     page.value=Math.max(1,Math.min(page.value,Math.ceil(total.value/pageSize)))
+    if(route.query.leadId&&!leadFollowVisible.value){const selected=leads.value.find(l=>String(l.id)===String(route.query.leadId));if(selected)await openFollows(selected)}
   } finally {
     loading.value = false
   }
@@ -217,4 +231,11 @@ onMounted(() => {
 <style scoped>
 .toolbar { display: flex; gap: 12px; margin-bottom: 16px; }
 .pager { margin-top: 16px; justify-content: flex-end; }
+.lead-follow-drawer :deep(.el-drawer__header){margin-bottom:0;padding:24px 28px 18px;border-bottom:1px solid #edf1f6;color:#36465b;font-size:16px;font-weight:600}
+.lead-follow-drawer :deep(.el-drawer__body){padding:24px 28px;background:#f7f9fc}
+.lead-follow-summary{padding:24px;border:1px solid #e2eaf6;background:linear-gradient(125deg,#eef5ff,#fff 85%);border-radius:14px}
+.follow-eyebrow{font-size:11px;letter-spacing:1.4px;color:#6f90b9;font-weight:600}.lead-follow-summary h2{margin:12px 0 8px;font-size:21px;color:#233650;line-height:1.5;overflow-wrap:anywhere}.summary-company{margin:0;color:#7c899a;font-size:13px;line-height:1.6}.summary-tags{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:18px;color:#768397;font-size:12px}
+.follow-section-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:30px 0 24px}.follow-section-head h3{margin:0;font-size:17px;color:#293c55}.follow-section-head p{margin:8px 0 0;color:#98a2b1;font-size:12px}.record-count{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;margin-left:7px;background:#e8effa;color:#5b7eac;border-radius:6px;font-size:12px}
+.lead-follow-timeline{padding-left:6px}.lead-follow-timeline :deep(.el-timeline-item__timestamp){font-size:12px;color:#8d9aae;padding-top:2px;padding-bottom:10px}.lead-follow-timeline :deep(.el-timeline-item__tail){border-color:#dfe7f2}.lead-follow-card{background:#fff;border:1px solid #e8edf4;border-radius:12px;padding:20px;box-shadow:0 3px 12px #243f6410}.lead-follow-card header{display:flex;justify-content:space-between;align-items:center;gap:12px}.record-author{display:flex;align-items:center;gap:10px;color:#3c4d64;font-size:14px}.author-avatar{display:flex;align-items:center;justify-content:center;width:32px;height:32px;flex-shrink:0;background:#eaf3ff;color:#4585d2;border-radius:10px;font-size:13px}.record-content{margin:17px 0;color:#4e5f75;font-size:14px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere}.record-meta{display:flex;gap:16px;flex-wrap:wrap;align-items:center;color:#52647d;font-size:12px}.meta-label{color:#9aa5b4;margin-right:10px}.next-follow{display:flex;align-items:center;gap:10px;margin-top:18px;padding:12px 14px;background:#f2f7ff;border-radius:8px;color:#467bb8}.next-follow-icon{font-size:23px}.next-follow>div{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.next-follow-label{font-size:12px;color:#7b96b8}.next-follow strong{font-size:12px;font-weight:500}
+@media(max-width:600px){.lead-follow-drawer :deep(.el-drawer__body){padding:18px 14px}.lead-follow-summary{padding:18px}.lead-follow-summary h2{font-size:18px}.follow-section-head{align-items:flex-start;flex-wrap:wrap}.lead-follow-card{padding:16px}.lead-follow-card header{flex-wrap:wrap}}
 </style>

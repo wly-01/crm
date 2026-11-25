@@ -11,4 +11,11 @@ public class Follow {
     private String content;
     private String owner;
     private String time;
+    private Long leadId;
+    private String lead;
+    private String contactPerson;
+    private java.time.LocalDateTime followTime;
+    private String result;
+    private java.time.LocalDateTime nextContactAt;
+    private Long ownerId;
 }

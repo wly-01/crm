@@ -11,6 +11,9 @@ import java.util.List;
 @RequiredArgsConstructor
 public class OrderService {
     private final OrderMapper mapper;
+    private final ContractOrderService contractOrders;
+    private final com.crm.approval.ContractApprovalService contractApproval;
+    private final com.crm.approval.ContractApprovalMapper contractApprovalDb;
     private final com.crm.attachment.AttachmentMapper attachments;
     private final com.crm.auth.DataScope scope;
     private final com.crm.auth.BusinessAccess access;
@@ -229,6 +232,7 @@ public class OrderService {
 
     public List<Contract> contracts(String keyword, String status) {
         return mapper.findAllContracts().stream().filter(c->scope.readOrder(c.getOwnerId()))
+                .peek(c->c.setApprovalStatus(contractApproval.state(c.getId())))
                 .filter(c -> match(keyword, c.getNo(), c.getCustomer()))
                 .filter(c -> status == null || status.isBlank() || status.equals(c.getStatus()))
                 .toList();
@@ -237,6 +241,7 @@ public class OrderService {
     public Contract contractDetail(Long id) {
         var c = mapper.findContractById(id);
         if (c == null || !scope.readOrder(c.getOwnerId())) throw new BusinessException("合同不存在或超出数据权限范围");
+        c.setApprovalStatus(contractApproval.state(id));
         return c;
     }
 
@@ -247,17 +252,26 @@ public class OrderService {
         }
         var c = new Contract();
         fillContract(c, request);
+        if(c.getSignDate()==null)c.setSignDate(java.time.LocalDate.now().toString());
+        c.setStatus("待签署");
         mapper.insertContract(c);
+        contractApproval.created(c.getId());
         return contractDetail(c.getId());
     }
 
     @Transactional
     public Contract updateContract(Long id, ContractRequest request) {
+        if(attachments.lockContract(id)==null)throw new BusinessException("合同不存在");
+        var approvalBefore=contractApprovalDb.contract(id);
         var old=contractDetail(id);if(!scope.writeOrder(old.getOwnerId()))throw new BusinessException("没有该合同的维护权限");
         var c = new Contract();
         c.setId(id);c.setOwnerId(old.getOwnerId());
         fillContract(c, request);
+        if(contractOrders.references(id)>0 && (!java.util.Objects.equals(old.getCustomerId(),c.getCustomerId()) || !java.util.Objects.equals(old.getNo(),c.getNo())))
+            throw new BusinessException("合同已有订单关联或关联历史，不能更换客户或合同编号");
+        if("执行中".equals(c.getStatus())){contractApproval.requireApproved(id);if(c.getSignDate()==null)throw new BusinessException("执行合同请填写签署日期");}
         mapper.updateContract(c);
+        contractApproval.updated(id,approvalBefore);
         return contractDetail(id);
     }
 
@@ -265,8 +279,10 @@ public class OrderService {
     public void deleteContract(Long id) {
         if(attachments.lockContract(id)==null)throw new BusinessException("合同不存在");
         var contract=contractDetail(id);if(!scope.writeOrder(contract.getOwnerId()))throw new BusinessException("没有该合同的维护权限");
+        if(contractOrders.references(id)>0)throw new BusinessException("合同已有订单关联或关联历史，请终止合同并保留档案");
         if(attachments.count("CONTRACT",id)>0)throw new BusinessException("合同已有附件或附件操作记录，请终止合同并保留档案");
         if (references.paymentCount(contract.getNo()) > 0) throw new BusinessException("合同已有回款记录，不能删除");
+        contractApproval.checkDelete(id);
         mapper.deleteContract(id);
     }
 
@@ -348,7 +364,7 @@ public class OrderService {
         if(!scope.writeOrder(owner))throw new BusinessException("合同负责人超出数据权限范围");
         if(request.customerId()!=null)scope.requireCustomer(request.customerId(),false);
         c.setOwnerId(owner);
-        c.setOwner(request.ownerName());
+        c.setOwner(request.ownerName()==null || request.ownerName().isBlank()?references.employeeName(owner):request.ownerName().trim());
     }
 
     private boolean canReadLegacy(String contractNo){return mapper.findAllContracts().stream().anyMatch(c->java.util.Objects.equals(c.getNo(),contractNo) && scope.readOrder(c.getOwnerId()));}

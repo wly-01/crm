@@ -1,8 +1,8 @@
 import request from '@/utils/request'
 
 // ========== 员工管理 ==========
-export function listEmployees() {
-  return request({ url: '/employees', method: 'get' })
+export function listEmployees(params) {
+  return request({ url: '/employees/page', method: 'get', params })
 }
 
 export function getEmployee(id) {

@@ -16,7 +16,7 @@
             <el-tag :type="levelType(row.level)" size="small">{{ row.level }} 级</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="enterPoolTime" label="进入公海时间" width="170" />
+        <el-table-column prop="enterPoolTime" label="进入公海时间" width="170"  :formatter="dateTimeCell"/>
         <el-table-column prop="poolReason" label="释放原因" min-width="140" />
         <el-table-column label="操作" width="120" fixed="right">
           <template #default="{ row }">
@@ -31,6 +31,7 @@
 </template>
 
 <script setup>
+import {dateTimeCell} from '@/utils/date-time'
 import { useListPage } from '@/utils/use-list-page'
 import { ref, onMounted } from 'vue'
 import {getUser} from '@/utils/auth'

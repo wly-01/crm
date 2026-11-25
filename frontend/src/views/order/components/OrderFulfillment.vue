@@ -11,6 +11,7 @@
  </div>
 </template>
 <script setup>
+import {formatDateTime} from '@/utils/date-time'
 import {ref,reactive,computed} from 'vue'
 import {ElMessage,ElMessageBox} from 'element-plus'
 import request from '@/utils/request'
@@ -19,7 +20,7 @@ const attachmentsVisible=ref(false),attachmentId=ref()
 const props=defineProps({order:{type:Object,required:true},canShip:Boolean}),emit=defineEmits(['changed'])
 const visible=ref(false),busy=ref(false),form=reactive({items:[]})
 const remaining=computed(()=>(props.order.reservations||[]).filter(r=>r.quantity>r.shipped_quantity))
-const time=t=>String(t).replace('T',' ')
+const time=formatDateTime
 function open(){Object.assign(form,{requestKey:crypto.randomUUID(),carrier:'',trackingNo:'',remark:'',items:remaining.value.map(r=>({productId:r.product_id,name:r.product_name,remaining:r.quantity-r.shipped_quantity,quantity:r.quantity-r.shipped_quantity}))});visible.value=true}
 async function ship(){if(!form.carrier.trim() || !form.trackingNo.trim() || !form.items.some(i=>i.quantity>0)){ElMessage.warning('请填写物流信息并选择发货数量');return}busy.value=true;try{await request.post('/sales-orders/'+props.order.id+'/shipments',{...form,items:form.items.filter(i=>i.quantity>0).map(i=>({productId:i.productId,quantity:i.quantity}))});visible.value=false;ElMessage.success('发货已记录，库存已出库');emit('changed')}finally{busy.value=false}}
 async function receive(s){try{await ElMessageBox.confirm('确认本批次已实际签收？系统会记录登记时间和操作人。','登记签收')}catch{return}busy.value=true;try{await request.post('/sales-orders/'+props.order.id+'/shipments/'+s.id+'/receive');ElMessage.success('签收已记录');emit('changed')}finally{busy.value=false}}

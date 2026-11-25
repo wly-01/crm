@@ -32,8 +32,30 @@ public class EmployeeService {
 
     public List<Employee> list() {
         List<Employee> employees = mapper.findAll();
-        employees.forEach(e -> e.setRoles(mapper.findRolesByEmployeeId(e.getId())));
+        attachRoles(employees);
         return employees;
+    }
+
+    public record Page(List<Employee> items, long total, int page, int pageSize) {}
+
+    @Transactional(readOnly = true)
+    public Page page(int page, int pageSize, String keyword, Long departmentId) {
+        if (page < 1 || pageSize < 1 || pageSize > 100)
+            throw new BusinessException("页码须大于0，每页条数须在1至100之间");
+        String search = keyword == null ? "" : keyword.trim();
+        if (search.length() > 100) throw new BusinessException("搜索内容不能超过100字");
+        long total = mapper.countPage(search, departmentId);
+        int actual = (int)Math.min(page, Math.max(1L, (total + pageSize - 1) / pageSize));
+        var rows = mapper.page(search, departmentId, pageSize, (long)(actual - 1) * pageSize);
+        attachRoles(rows);
+        return new Page(rows, total, actual, pageSize);
+    }
+
+    private void attachRoles(List<Employee> rows) {
+        if (rows.isEmpty()) return;
+        var roles = mapper.rolesForEmployees(rows.stream().map(Employee::getId).toList()).stream()
+                .collect(java.util.stream.Collectors.groupingBy(EmployeeRole::getEmployeeId));
+        rows.forEach(e -> e.setRoles(new java.util.ArrayList<>(roles.getOrDefault(e.getId(), List.of()))));
     }
 
     public Employee detail(Long id) {
@@ -46,10 +68,10 @@ public class EmployeeService {
     @Transactional
     public Employee create(EmployeeRequest request) {
         requireAdmin();
-        if (request.password() == null || request.password().isBlank()) {
-            throw new BusinessException("新增员工请设置初始密码");
-        }
-        if (request.password().length() < 6 || request.password().length() > 20) {
+        if (mapper.countUsername(request.phone(), null) > 0) throw new BusinessException("手机号已被其他员工使用");
+        String initialPassword = request.password() == null || request.password().isBlank()
+                ? "123456" : request.password();
+        if (initialPassword.length() < 6 || initialPassword.length() > 20) {
             throw new BusinessException("密码长度需在6-20位之间");
         }
 
@@ -63,7 +85,7 @@ public class EmployeeService {
         fill(e, request);
         e.setEmployeeNo(employeeNo);
         e.setUsername(phoneOrUsername(request));
-        e.setPasswordHash(PasswordUtil.encode(request.password()));
+        e.setPasswordHash(PasswordUtil.encode(initialPassword));
         mapper.insert(e);
 
         saveRoles(e.getId(), request.roleIds());
@@ -78,6 +100,8 @@ public class EmployeeService {
         e.setId(id);
         String employeeNo=request.employeeNo()==null || request.employeeNo().isBlank() ? existing.getEmployeeNo() : request.employeeNo().trim();
         e.setEmployeeNo(employeeNo);
+        if (mapper.countOtherEmployeeNo(employeeNo, id) > 0) throw new BusinessException("员工编号已存在");
+        if (mapper.countUsername(request.phone(), id) > 0) throw new BusinessException("手机号已被其他员工使用");
         mapper.findById(id); // 校验存在
         fill(e, request);
         // 编辑时保留原 employee_no 和 username 的唯一性：username 随手机号变化

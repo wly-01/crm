@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 @Data
 public class Contract {
     private Long id;
+    private String approvalStatus;
     private String no;
     private Long customerId;
     private String customer;

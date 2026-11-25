@@ -26,7 +26,7 @@
         <el-table-column prop="industry" label="行业" width="130" />
         <el-table-column label="联系人" width="170"><template #default="{row}"><div class="business-primary">{{row.contact || '—'}}</div><p class="business-secondary">{{row.phone || '未填写电话'}}</p></template></el-table-column>
         <el-table-column prop="ownerName" label="负责人" width="100" />
-        <el-table-column prop="lastFollow" label="最近跟进" width="160" />
+        <el-table-column prop="lastFollow" label="最近跟进" width="160"  :formatter="dateTimeCell"/>
         <el-table-column label="操作" width="250" fixed="right">
           <template #default="{ row }">
             <el-button size="small" type="primary" link @click="router.push('/customer/detail/'+row.id)">详情</el-button><el-button size="small" type="primary" link v-if="row.canWrite" @click="openDialog(row)">编辑</el-button>
@@ -80,6 +80,7 @@
 </template>
 
 <script setup>
+import {dateTimeCell} from '@/utils/date-time'
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import BusinessHeader from '@/components/BusinessHeader.vue'
 import request from '@/utils/request'

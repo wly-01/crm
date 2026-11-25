@@ -13,7 +13,7 @@
      <el-table-column label="目标金额" width="130"><template #default="{row}"><span class="amount">¥{{amount(row.amount)}}</span></template></el-table-column>
      <el-table-column label="已完成" width="130"><template #default="{row}">¥{{amount(row.actual)}}</template></el-table-column>
      <el-table-column label="完成进度" min-width="180"><template #default="{row}"><el-progress :percentage="Math.min(100,percent(row.actual,row.amount))" :format="()=>percent(row.actual,row.amount)+'%'" :color="Number(row.actual)>=Number(row.amount)?'#67c23a':'#409eff'"/></template></el-table-column>
-     <el-table-column prop="start_date" label="开始日期" width="120"/><el-table-column prop="end_date" label="截止日期" width="120"/>
+     <el-table-column prop="start_date" label="开始日期" width="120" :formatter="dateCell"/><el-table-column prop="end_date" label="截止日期" width="120" :formatter="dateCell"/>
      <el-table-column v-if="canManage" label="操作" width="120" fixed="right"><template #default="{row}"><el-button link type="primary" @click="edit(row)">编辑</el-button><el-button link type="danger" @click="remove(row)">删除</el-button></template></el-table-column>
     </el-table>
    </section>
@@ -32,6 +32,7 @@
  </div>
 </template>
 <script setup>
+import {dateCell} from '@/utils/date-time'
 import {ref,reactive,computed,onMounted} from 'vue'
 import {ElMessage,ElMessageBox} from 'element-plus'
 import request from '@/utils/request'

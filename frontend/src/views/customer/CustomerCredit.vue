@@ -10,7 +10,7 @@
     <el-descriptions-item label="信用额度">{{s.configured&&s.payment_mode==='CREDIT'?'¥'+money(s.credit_limit):'—'}}</el-descriptions-item><el-descriptions-item label="剩余额度">{{s.configured&&s.payment_mode==='CREDIT'?'¥'+money(s.available):'—'}}</el-descriptions-item>
    </el-descriptions>
    <template v-if="!compact"><el-button v-if="s.canManage" type="primary" @click="edit">设置授信与账期</el-button><p class="muted">配置仅用于后续订单确认；历史订单按原约定执行。VIP不自动获得赊销额度。</p>
-    <h3>配置变更记录</h3><el-table :data="data.events" stripe><el-table-column prop="created_at" label="时间" width="190"/><el-table-column prop="operator_name" label="操作人" width="100"/><el-table-column prop="reason" label="原因" min-width="180"/><el-table-column label="变更内容" min-width="230"><template #default="{row}"><el-popover trigger="click" width="600"><pre style="white-space:pre-wrap">修改前：{{pretty(row.before_json)}}
+    <h3>配置变更记录</h3><el-table :data="data.events" stripe><el-table-column prop="created_at" label="时间" width="190" :formatter="dateTimeCell"/><el-table-column prop="operator_name" label="操作人" width="100"/><el-table-column prop="reason" label="原因" min-width="180"/><el-table-column label="变更内容" min-width="230"><template #default="{row}"><el-popover trigger="click" width="600"><pre style="white-space:pre-wrap">修改前：{{pretty(row.before_json)}}
 修改后：{{pretty(row.after_json)}}</pre><template #reference><el-button link type="primary">查看前后设置</el-button></template></el-popover></template></el-table-column></el-table>
    </template>
   </template>
@@ -18,6 +18,7 @@
  </div>
 </template>
 <script setup>
+import {dateTimeCell} from '@/utils/date-time'
 import {ref,reactive,computed,watch} from 'vue'
 import {ElMessage} from 'element-plus'
 import request from '@/utils/request'

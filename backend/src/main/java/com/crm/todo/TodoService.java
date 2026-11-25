@@ -14,6 +14,10 @@ import java.util.*;
 @Service @RequiredArgsConstructor
 public class TodoService {
  private final TodoMapper db;
+ private final com.crm.quotation.QuotationService quotations;
+ private final com.crm.customer.FollowService followRecords;
+ private final com.crm.fulfillment.OperationsMapper operations;
+ private final com.crm.approval.ContractApprovalService contractApprovals;
  private final com.crm.approval.ApprovalService approvals;
  private final com.crm.approval.ApprovalWorkflow approvalFlow;
  private final BusinessAccess access;
@@ -32,6 +36,13 @@ public class TodoService {
  private void add(List<Task> rows,String key,String type,String title,String customer,String who,LocalDateTime due,String rule,String path,Map<String,String> query,String action){rows.add(new Task(key,type,title,customer,who,due,rule,due!=null && due.isBefore(LocalDateTime.now()),path,query,action));}
  public Map<String,Object> list(){
   var rows=new ArrayList<Task>();boolean admin=access.admin(),sales=access.sales(),ops=access.canAssignPool();var me=access.employeeId();
+  if(module("/api/quotations"))for(var q:quotations.pendingForTodos())if(Boolean.TRUE.equals(q.get("canReview")))add(rows,"quotation:"+q.get("id"),"报价审批",text(q.get("quotation_no"))+" · "+text(q.get("name")),text(q.get("customer_name")),"指定报价审批人",time(q.get("updated_at")).plusHours(48),"报价节点处理提醒，过期不再允许审批","/approval/quotations",Map.of("quotationId",q.get("id").toString()),"查看报价");
+  if(module("/api/leads")&&(admin||sales||ops))for(var p:followRecords.plans())if(p.get("lead_id")!=null&&p.get("customer_id")==null)add(rows,"lead-follow:"+p.get("id"),"线索跟进",text(p.get("content")),text(p.get("target_name")),text(p.get("owner_name")),time(p.get("due_at")),"跟进记录中约定的下次跟进日期，执行人随线索负责人更新","/clue/lead",Map.of("leadId",p.get("lead_id").toString()),"记录跟进");
+  if(access.afterSales()||admin)for(var t:operations.tickets())if(!"已结案".equals(t.get("status"))&&(admin||Objects.equals(me,((Number)t.get("assignee_id")).longValue())))add(rows,"after-sales:"+t.get("id"),"售后处理",text(t.get("ticket_no"))+" · "+t.get("status"),text(t.get("customer_name")),text(t.get("assignee_name")),time(t.get("created_at")).plusDays(2),"受理后2天提醒，不自动结案","/aftersales",Map.of("ticketId",t.get("id").toString()),"处理工单");
+  if(access.warehouse()&&!module("/api/sales-orders")){
+   for(var o:operations.orders())if(stock.reservations(id(o.get("id"))).stream().anyMatch(r->id(r.get("quantity"))>id(r.get("shipped_quantity"))))add(rows,"ship:"+o.get("id"),"订单发货",text(o.get("order_no")),text(o.get("customer_name")),"仓储发货人员",time(o.get("confirmed_at"))==null?null:time(o.get("confirmed_at")).plusDays(3),"确认后3天提醒","/fulfillment",Map.of("orderId",o.get("id").toString()),"处理发货");
+   for(var r:operations.inspections())add(rows,"return:"+r.get("id"),"退货验收",text(r.get("return_no")),"","仓储发货人员",time(r.get("created_at")).plusDays(7),"退货验收提醒","/fulfillment",Map.of(),"前往验收");
+  }
   if(module("/api/leads") && (admin || sales || ops))for(var lead:db.leads()){
    Long lid=id(lead.get("id"));boolean pool=id(lead.get("in_pool"))==1;
    if(pool && ops){LocalDateTime entered=time(lead.get("enter_pool_time"));add(rows,"pool:"+lid,"线索分配",text(lead.get("name")),text(lead.get("company")),"运营人员",entered==null?null:entered.plusDays(1),"入池后1天待分配（提醒规则）","/clue/pool",Map.of("keyword",text(lead.get("name"))),"前往分配");}
@@ -58,6 +69,7 @@ public class TodoService {
   }
   if(module("/api/approvals"))for(var a:approvals.list("todo")){Long aid=id(a.get("id"));add(rows,"RETURN".equals(a.get("business_type"))?"return:"+a.get("reference_id"):"approval:"+aid,text(a.get("type")),(Boolean.TRUE.equals(a.get("escalated"))?"【超时升级】":Boolean.TRUE.equals(a.get("reminded"))?"【已催办】":"")+text(a.get("title"))+" · "+text(a.get("stageLabel")),text(a.get("customer_name")),text(a.get("approver_name")),time(a.get("deadline")),"按申请冻结的当前节点时限提醒，不自动批准","/approval",Map.of("approvalId",aid.toString(),"returnId",text(a.get("reference_id"))),"查看并审批");}
   if(module("/api/inventory-adjustments"))for(var a:adjustments.list())if(Boolean.TRUE.equals(a.get("canReview")))add(rows,"inventory-adjustment:"+a.get("id"),"库存调整审批",text(a.get("action"))+" · "+a.get("product_name"),"",text(a.get("approver_name")),time(a.get("created_at")).plusHours(48),"提交后48小时提醒；库存变化后须重新盘点，不自动批准","/approval",Map.of("inventoryId",a.get("id").toString()),"查看库存申请");
+  if(module("/api/contract-approvals"))for(var a:contractApprovals.list("todo",null))add(rows,"contract-approval:"+a.get("id"),"合同审批",text(a.get("contract_no")),text(a.get("customer_name")),"指定合同审批人",time(a.get("deadline")),"按合同提交时规则的节点时限提醒，不自动批准","/approval",Map.of("contractApproval","1"),"前往合同审批");
   rows.sort(Comparator.comparing(Task::dueAt,Comparator.nullsLast(Comparator.naturalOrder())).thenComparing(Task::key));
   var counts=new LinkedHashMap<String,Integer>();for(var t:rows)counts.merge(t.type(),1,Integer::sum);
   return Map.of("items",rows,"counts",counts,"total",rows.size(),"overdue",rows.stream().filter(Task::overdue).count(),"today",LocalDate.now(),"followedToday",db.followedToday(me),"rules",List.of("线索池分配：入池后1天","新线索首次联系：录入后48小时","未完成发货：确认后3天","退货审核：进入阶段后2天","退货验收：进入阶段后7天","退货结算：进入阶段后3天","应收和客户跟进：采用实际约定日期"));

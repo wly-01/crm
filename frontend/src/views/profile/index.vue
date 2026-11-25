@@ -60,7 +60,7 @@
                     <el-form-item label="员工编码"><el-input v-model="form.employeeNo" disabled /></el-form-item>
                   </el-col>
                   <el-col :span="12">
-                    <el-form-item label="手机号码"><el-input v-model="form.phone" placeholder="请输入" /></el-form-item>
+                    <el-form-item label="手机号码" :error="phoneError"><el-input v-model="form.phone" placeholder="请输入" inputmode="tel" @input="phoneTouched = true" /></el-form-item>
                   </el-col>
                   <el-col :span="12">
                     <el-form-item label="邮箱"><el-input v-model="form.email" placeholder="请输入" /></el-form-item>
@@ -78,7 +78,7 @@
                   </el-col>
                   <el-col :span="12">
                     <el-form-item label="出生日期">
-                      <el-date-picker v-model="form.birth" type="date" placeholder="请选择" style="width: 100%" value-format="YYYY-MM-DD" />
+                      <el-date-picker v-model="form.birth" type="date" placeholder="请选择" style="width: 100%" value-format="YYYY-MM-DD"  format="YYYY-MM-DD"/>
                     </el-form-item>
                   </el-col>
                   <el-col :span="12">
@@ -125,7 +125,7 @@
               </div>
               <el-alert v-if="loginError" :title="loginError" type="error" :closable="false" />
               <el-table v-loading="loginLoading" :data="loginRows" stripe>
-                <el-table-column label="登录时间" min-width="180"><template #default="{row}">{{row.created_at?.replace('T',' ') || '—'}}</template></el-table-column>
+                <el-table-column label="登录时间" min-width="180"><template #default="{row}">{{formatDateTime(row.created_at)}}</template></el-table-column>
                 <el-table-column prop="ip" label="IP地址" min-width="150" />
                 <el-table-column label="浏览器" min-width="200"><template #default="{row}"><el-tooltip :content="row.browser || '未知'" placement="top"><span>{{loginBrowser(row.browser)}}</span></el-tooltip></template></el-table-column>
                 <el-table-column label="登录结果" width="100"><template #default="{row}"><el-tag :type="row.result==='成功'?'success':'danger'">{{row.result}}</el-tag></template></el-table-column>
@@ -140,13 +140,17 @@
 </template>
 
 <script setup>
+import {formatDateTime} from '@/utils/date-time'
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import request from '@/utils/request'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/store/user'
 import { setUser } from '@/utils/auth'
+import { useRouter } from 'vue-router'
+const router = useRouter()
 import { updateProfile, changePassword } from '@/api/auth'
 import AvatarEditor from '@/components/AvatarEditor.vue'
+import { phoneMessage } from '@/utils/employee-form-validation'
 const draftAvatar=ref('')
 const savedAvatar=ref('')
 
@@ -179,9 +183,14 @@ const form = reactive({
 })
 
 const pwdForm = reactive({ oldPwd: '', newPwd: '', confirmPwd: '' })
+const phoneTouched = ref(false)
+const phoneSubmitted = ref(false)
+const phoneError = computed(() => phoneMessage(form.phone, phoneTouched.value, phoneSubmitted.value))
 
 // 初始化表单数据
 const initForm = () => {
+  phoneTouched.value = false
+  phoneSubmitted.value = false
   draftAvatar.value=userInfo.value.avatar || ''
   savedAvatar.value=draftAvatar.value
   Object.assign(form, {
@@ -201,6 +210,12 @@ initForm()
 onMounted(async () => { await userStore.fetchUserInfo(); initForm() })
 
 const saveBasic = async () => {
+  if (saving.value) return
+  phoneSubmitted.value = true
+  if (phoneError.value) {
+    ElMessage.warning(phoneError.value)
+    return
+  }
   saving.value = true
   try {
     const avatarChanged = draftAvatar.value !== savedAvatar.value
@@ -244,10 +259,12 @@ const savePwd = async () => {
       oldPassword: pwdForm.oldPwd,
       newPassword: pwdForm.newPwd
     })
-    ElMessage.success('密码修改成功')
+    ElMessage.success('密码修改成功，请重新登录')
     pwdForm.oldPwd = ''
     pwdForm.newPwd = ''
     pwdForm.confirmPwd = ''
+    userStore.resetState()
+    await router.replace('/login')
   } finally {
     saving.value = false
   }

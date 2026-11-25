@@ -2,6 +2,14 @@ import { createRouter, createWebHistory, RouterView } from 'vue-router'
 import { getToken, getUser } from '@/utils/auth'
 import { hasPermission } from '@/utils/permission'
 
+function landingPage(user=getUser()) {
+  if(hasPermission(user,'dashboard')) return '/dashboard/overview'
+  if(hasPermission(user,'fulfillment')) return '/fulfillment'
+  if(hasPermission(user,'aftersales')) return '/aftersales'
+  if(hasPermission(user,'todo')) return '/todo'
+  return '/profile'
+}
+
 const routes = [
   {
     path: '/login',
@@ -12,8 +20,10 @@ const routes = [
   {
     path: '/',
     component: () => import('@/layout/index.vue'),
-    redirect: '/dashboard',
+    redirect: () => landingPage(),
     children: [
+      { path:'fulfillment',name:'Fulfillment',component:()=>import('@/views/operations/Fulfillment.vue'),meta:{title:'仓储发货',icon:'Box',permission:'fulfillment'} },
+      { path:'aftersales',name:'AfterSales',component:()=>import('@/views/operations/AfterSales.vue'),meta:{title:'售后工单',icon:'Service',permission:'aftersales'} },
       { path:'menu/:id',name:'MenuDescription',component:()=>import('@/views/menu/index.vue'),meta:{title:'功能说明',hidden:true} },
       {
         path: 'dashboard',
@@ -130,6 +140,7 @@ const routes = [
         redirect: '/order/sales',
         meta: { title: '订单', icon: 'Tickets', permission: 'order' },
         children: [
+          {path:'quotations',name:'Quotations',component:()=>import('@/views/order/quotations.vue'),meta:{title:'报价单',menuCode:'order:quotations'}},
           { path:'sales',name:'SalesOrders',component:()=>import('@/views/order/sales.vue'),meta:{title:'销售订单',menuCode:'order:sales'} },
           { path:'pricing',name:'OrderPricing',component:()=>import('@/views/order/pricing.vue'),meta:{title:'优惠与套餐',menuCode:'order:pricing'} },
           {
@@ -149,8 +160,14 @@ const routes = [
       {
         path: 'approval',
         name: 'Approval',
-        component: () => import('@/views/approval/index.vue'),
-        meta: { title: '审批管理', icon: 'Stamp', permission: 'approval', menuCode: 'approval:list' }
+        component: RouterView,
+        redirect: to => ({path:to.query.contractApproval ? '/approval/contracts' : '/approval/orders',query:to.query}),
+        meta: { title: '审批', icon: 'Stamp', permission: 'approval' },
+        children: [
+          {path:'quotations',name:'QuotationApproval',component:()=>import('@/views/approval/QuotationApprovalPage.vue'),meta:{title:'报价审批',menuCode:'approval:quotation'}},
+          {path:'orders',name:'OrderApproval',component:()=>import('@/views/approval/index.vue'),meta:{title:'订单审批',menuCode:'approval:list'}},
+          {path:'contracts',name:'ContractApproval',component:()=>import('@/views/approval/ContractApprovalPage.vue'),meta:{title:'合同审批',menuCode:'approval:contract'}}
+        ]
       },
       {
         path: 'data',
@@ -250,6 +267,7 @@ router.beforeEach((to, from, next) => {
   const permission = to.meta?.permission
 
   if (permission && !hasPermission(user, permission)) {
+    if(landingPage(user)!==to.path){next(landingPage(user));return}
     // 无权限：跳转到工作台（若已在工作台则放行，避免死循环）
     if (to.path === '/dashboard' || to.path === '/dashboard/overview') {
       next()

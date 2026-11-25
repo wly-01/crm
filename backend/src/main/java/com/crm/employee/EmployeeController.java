@@ -25,6 +25,14 @@ public class EmployeeController {
         return ApiResponse.ok(service.list());
     }
 
+    @GetMapping("/page")
+    public ApiResponse<EmployeeService.Page> page(@RequestParam(defaultValue="1") int page,
+            @RequestParam(defaultValue="10") int pageSize,
+            @RequestParam(defaultValue="") String keyword,
+            @RequestParam(required=false) Long departmentId) {
+        return ApiResponse.ok(service.page(page, pageSize, keyword, departmentId));
+    }
+
     @GetMapping("/{id}")
     public ApiResponse<Employee> detail(@PathVariable Long id) {
         return ApiResponse.ok(service.detail(id));

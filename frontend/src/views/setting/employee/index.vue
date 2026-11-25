@@ -32,7 +32,7 @@
         <el-button type="primary" :icon="Plus" @click="openDialog()">新增员工</el-button>
       </div>
 
-      <el-table v-loading="loading" :data="pagedEmployees" stripe>
+      <el-table v-loading="loading" :data="employees" stripe>
         <el-table-column prop="employeeNo" label="员工编码" width="130" />
         <el-table-column prop="name" label="员工姓名" width="110" />
         <el-table-column prop="department" label="所属部门" width="130">
@@ -66,7 +66,7 @@
         </el-table-column>
       </el-table>
 
-      <el-pagination v-model:current-page="currentPage" class="pager" background layout="total, prev, pager, next" :total="filteredEmployees.length" :page-size="pageSize" />
+      <el-pagination v-model:current-page="currentPage" class="pager" background layout="total, prev, pager, next" :total="employeeTotal" :page-size="pageSize" />
       </el-card>
     </div>
 
@@ -86,13 +86,13 @@
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="手机号码" required>
-              <el-input v-model="form.phone" placeholder="登录账号，请正确填写" />
+            <el-form-item label="手机号码" required :error="phoneError">
+              <el-input v-model="form.phone" placeholder="请输入" inputmode="tel" @input="phoneTouched = true" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item :label="isEdit ? '重置密码' : '密码'" :required="!isEdit">
-              <el-input v-model="form.password" type="password" :placeholder="isEdit ? '留空表示不修改' : '请输入（6-20位）'" show-password />
+            <el-form-item :label="isEdit ? '重置密码' : '密码'">
+              <el-input v-model="form.password" type="password" :placeholder="isEdit ? '留空表示不修改' : '留空默认123456'" show-password />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -107,7 +107,7 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="出生日期">
-              <el-date-picker v-model="form.birth" type="date" placeholder="请选择" style="width: 100%" value-format="YYYY-MM-DD" />
+              <el-date-picker v-model="form.birth" type="date" placeholder="请选择" style="width: 100%" value-format="YYYY-MM-DD"  format="YYYY-MM-DD"/>
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -163,6 +163,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Plus } from '@element-plus/icons-vue'
 import { GENDER_OPTIONS } from '@/config/org-data'
 import request from '@/utils/request'
+import { phoneMessage, optionalPasswordMessage } from '@/utils/employee-form-validation'
 import {
   listEmployees, createEmployee, updateEmployee, deleteEmployee,
   listRoles, listDepartments
@@ -194,6 +195,8 @@ const submitting = ref(false)
 const employees = ref([])
 const currentPage = ref(1)
 const pageSize = 10
+const employeeTotal = ref(0)
+let loadVersion = 0
 const roleOptions = ref([])
 const departmentOptions = ref([])
 const departmentTree = ref([])
@@ -203,38 +206,15 @@ const form = reactive({
   wechat: '', birth: '', gender: '', departmentId: null, position: '', roleIds: [],
   accountStatus: 1, remark: ''
 })
+const phoneTouched = ref(false)
+const phoneSubmitted = ref(false)
+const phoneError = computed(() => phoneMessage(form.phone, phoneTouched.value, phoneSubmitted.value))
 
-const filteredEmployees = computed(() => {
-  return employees.value.filter((e) => {
-    const matchKeyword = !keyword.value ||
-      e.name.includes(keyword.value) || e.employeeNo.includes(keyword.value)
-    // 按当前选中部门过滤：匹配该部门及其所有子部门
-    const matchDept = !currentDeptId.value || e.departmentId === currentDeptId.value ||
-      isDescendantDept(e.departmentId, currentDeptId.value)
-    return matchKeyword && matchDept
-  })
+watch([keyword, currentDeptId], () => {
+  if (currentPage.value === 1) loadData()
+  else currentPage.value = 1
 })
-
-const pagedEmployees = computed(() => filteredEmployees.value.slice((currentPage.value - 1) * pageSize, currentPage.value * pageSize))
-watch([keyword, currentDeptId], () => { currentPage.value = 1 })
-watch(() => filteredEmployees.value.length, total => {
-  currentPage.value = Math.min(currentPage.value, Math.max(1, Math.ceil(total / pageSize)))
-})
-
-// 判断部门是否为某部门的子孙部门
-const isDescendantDept = (deptId, ancestorId) => {
-  const findNode = (nodes, targetId) => {
-    for (const n of nodes) {
-      if (n.id === targetId) return n
-      const found = n.children && n.children.length ? findNode(n.children, targetId) : null
-      if (found) return found
-    }
-    return null
-  }
-  const ancestor = findNode(departmentTree.value, ancestorId)
-  if (!ancestor) return false
-  return findNode(ancestor.children || [], deptId) != null
-}
+watch(currentPage, () => loadData())
 
 // 当前选中部门名称
 const currentDeptName = computed(() => {
@@ -272,12 +252,16 @@ const selectDept = (id) => {
 }
 
 const loadData = async () => {
+  const version = ++loadVersion
   loading.value = true
   try {
-    const res = await listEmployees()
-    employees.value = res.data || []
+    const res = await listEmployees({ page: currentPage.value, pageSize, keyword: keyword.value, departmentId: currentDeptId.value || undefined })
+    if (version !== loadVersion) return
+    employees.value = res.data.items || []
+    employeeTotal.value = res.data.total
+    currentPage.value = res.data.page
   } finally {
-    loading.value = false
+    if (version === loadVersion) loading.value = false
   }
 }
 
@@ -301,6 +285,8 @@ const flattenDept = (tree, depth = 0) => {
 }
 
 const openDialog = (row) => {
+  phoneTouched.value = false
+  phoneSubmitted.value = false
   if (row) {
     isEdit.value = true
     Object.assign(form, {
@@ -331,12 +317,19 @@ const openDialog = (row) => {
 }
 
 const submitForm = async () => {
-  if (!form.name || !form.phone || !form.departmentId || !form.roleIds.length) {
+  if (submitting.value) return
+  phoneSubmitted.value = true
+  if (phoneError.value) {
+    ElMessage.warning(phoneError.value)
+    return
+  }
+  if (!form.name || !form.departmentId || !form.roleIds.length) {
     ElMessage.warning('请填写完整的必填信息（姓名、手机号、部门、角色）')
     return
   }
-  if (!isEdit.value && !form.password) {
-    ElMessage.warning('新增员工请设置初始密码')
+  const passwordError = optionalPasswordMessage(form.password)
+  if (passwordError) {
+    ElMessage.warning(passwordError)
     return
   }
 

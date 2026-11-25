@@ -30,7 +30,7 @@ public class ExceptionHandlerAdvice {
     @ExceptionHandler(DuplicateKeyException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ApiResponse<Void> duplicate(DuplicateKeyException e) {
-        return new ApiResponse<>(409, "部门编码已存在", null);
+        return new ApiResponse<>(409, "数据已存在或与其他记录重复，请检查编号、账号等唯一信息", null);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

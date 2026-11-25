@@ -53,4 +53,12 @@ class InventoryIntegrationTest {
   mvc.perform(post("/api/inventory/"+product+"/change").header("Authorization",salesToken).contentType("application/json").content("{\"action\":\"入库\",\"quantity\":5,\"reason\":\"补货\"}")).andExpect(jsonPath("$.code").value(403));
   assertEquals(97,value("stock"));
  }
+ @Autowired CustomerPriceMapper customerPrices;
+ @Test void customerPriceCapturesConfirmationAndRepricingWithoutOverwritingHistory() throws Exception {
+  assertTrue(customerPrices.history(customer).isEmpty());pricing.confirm(order);assertEquals(1,customerPrices.history(customer).size());customerPrices.capture(order);assertEquals(1,customerPrices.history(customer).size());
+  pricing.adjust(order,new BigDecimal("80.00"),"客户复购优惠");var history=customerPrices.history(customer);assertEquals(2,history.size());assertEquals(new BigDecimal("80.00"),history.get(0).get("payable_amount"));assertEquals(new BigDecimal("100.00"),history.get(1).get("payable_amount"));
+  db.update("UPDATE crm_product SET price=99 WHERE id=?",product);assertEquals(new BigDecimal("80.00"),customerPrices.history(customer).get(0).get("payable_amount"));
+  mvc.perform(get("/api/sales-orders/customer-prices").param("customerId",customer.toString()).header("Authorization","Bearer "+jwt.generate(admin,"admin","管理员"))).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(2));
+  Long outsider=employee("ROLE_SALESPERSON");mvc.perform(get("/api/sales-orders/customer-prices").param("customerId",customer.toString()).header("Authorization","Bearer "+jwt.generate(outsider,"other","其他销售"))).andExpect(status().isBadRequest());login(admin);pricing.cancel(order);assertEquals("已取消",customerPrices.history(customer).get(0).get("status"));
+ }
 }

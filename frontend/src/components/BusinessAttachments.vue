@@ -12,6 +12,7 @@
  </section>
 </template>
 <script setup>
+import {formatDateTime} from '@/utils/date-time'
 import {ref,computed,watch,onBeforeUnmount} from 'vue'
 import {ElMessage,ElMessageBox} from 'element-plus'
 import request from '@/utils/request'
@@ -19,7 +20,7 @@ const props=defineProps({targetType:{type:String,required:true},targetId:{type:[
 const data=ref({}),loading=ref(false),error=ref(''),busy=ref(false),showRemoved=ref(false),picker=ref(),selected=ref(null),remark=ref(''),requestKey=ref(''),previewVisible=ref(false),previewUrl=ref(''),previewName=ref(''),previewType=ref(''),eventsVisible=ref(false),events=ref([]),eventsName=ref(''),eventsHash=ref('')
 let generation=0
 const filtered=computed(()=>(data.value.items||[]).filter(r=>showRemoved.value||r.status==='正常')),activeCount=computed(()=>(data.value.items||[]).filter(r=>r.status==='正常').length)
-const time=v=>String(v||'').replace('T',' '),size=v=>Number(v)>=1048576?(Number(v)/1048576).toFixed(2)+' MB':(Number(v)/1024).toFixed(1)+' KB'
+const time=formatDateTime,size=v=>Number(v)>=1048576?(Number(v)/1048576).toFixed(2)+' MB':(Number(v)/1024).toFixed(1)+' KB'
 async function load(){const version=++generation;loading.value=true;try{const result=await request.get('/attachments',{params:{type:props.targetType,targetId:props.targetId}});if(version===generation){data.value=result.data;error.value=''}}catch(e){if(version===generation){data.value={};error.value=e.message||'附件读取失败'}}finally{if(version===generation)loading.value=false}}
 function resetFile(){selected.value=null;remark.value='';requestKey.value='';if(picker.value)picker.value.value=''}
 function selectFile(event){const file=event.target.files?.[0];if(!file)return;if(!/\.(pdf|png|jpe?g)$/i.test(file.name)||file.size===0||file.size>10*1024*1024){ElMessage.warning('请选择10MB以内的有效PDF、PNG或JPG文件');resetFile();return}selected.value=file;requestKey.value=crypto.randomUUID()}

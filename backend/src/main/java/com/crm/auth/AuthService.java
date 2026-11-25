@@ -90,6 +90,8 @@ public class AuthService {
             throw new BusinessException("未登录");
         }
         if (request.avatar()!=null) AvatarImages.validate(request.avatar());
+        if (mapper.conflictingPhone(loginUser.getEmployeeId(), request.phone()) > 0)
+            throw new BusinessException("手机号已被其他员工使用");
         mapper.updateProfile(loginUser.getEmployeeId(),
                 emptyToNull(request.name()), emptyToNull(request.phone()),
                 emptyToNull(request.email()), emptyToNull(request.wechat()),

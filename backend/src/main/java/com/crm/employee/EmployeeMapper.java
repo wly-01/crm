@@ -6,6 +6,42 @@ import java.util.List;
 
 @Mapper
 public interface EmployeeMapper {
+    String DEPARTMENT_SCOPE = """
+        <script>
+        WITH RECURSIVE department_scope AS (
+            SELECT id FROM sys_department WHERE id=#{departmentId}
+            UNION DISTINCT
+            SELECT d.id FROM sys_department d JOIN department_scope s ON d.parent_id=s.id
+        )
+        """;
+    String FILTER = """
+        FROM v_employee_page e
+        WHERE (#{keyword}='' OR LOCATE(#{keyword},e.name)&gt;0 OR LOCATE(#{keyword},e.employeeNo)&gt;0)
+          AND (#{departmentId} IS NULL OR e.departmentId IN (SELECT id FROM department_scope))
+        """;
+
+    @Select(DEPARTMENT_SCOPE + "SELECT COUNT(*) " + FILTER + "</script>")
+    long countPage(String keyword, Long departmentId);
+
+    @Select(DEPARTMENT_SCOPE + "SELECT e.* " + FILTER + " ORDER BY e.id DESC LIMIT #{limit} OFFSET #{offset}</script>")
+    List<Employee> page(String keyword, Long departmentId, int limit, long offset);
+
+    @Select("""
+        <script>
+        SELECT er.employee_id AS employeeId,r.id,r.name,r.code
+        FROM sys_employee_role er JOIN sys_role r ON r.id=er.role_id
+        WHERE er.employee_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY er.employee_id,r.id
+        </script>
+        """)
+    List<EmployeeRole> rolesForEmployees(@Param("ids") List<Long> ids);
+
+    @Select("SELECT COUNT(*) FROM sys_employee WHERE (username=#{username} OR mobile=#{username}) AND (#{excludedId} IS NULL OR id<>#{excludedId})")
+    int countUsername(String username, Long excludedId);
+
+    @Select("SELECT COUNT(*) FROM sys_employee WHERE employee_no=#{employeeNo} AND id<>#{excludedId}")
+    int countOtherEmployeeNo(String employeeNo, Long excludedId);
     @Update("UPDATE crm_lead SET owner_id=NULL,owner_name=NULL,in_pool=1,enter_pool_time=NOW(),pool_reason='销售离职释放，急需尽快分配' WHERE owner_id=#{id} AND in_pool=0 AND status<>'已转化'")
     void releaseLeads(Long id);
 

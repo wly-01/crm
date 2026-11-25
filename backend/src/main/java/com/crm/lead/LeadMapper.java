@@ -26,9 +26,9 @@ public interface LeadMapper {
         SELECT id, name, company, contact, source, status, owner_id AS ownerId,
                owner_name AS ownerName,
                (SELECT employee_no FROM sys_employee WHERE id=crm_lead.owner_id) AS ownerEmployeeNo, in_pool AS inPool,
-               DATE_FORMAT(enter_pool_time,'%Y-%m-%d %H:%i') AS enterPoolTime,
+               DATE_FORMAT(enter_pool_time,'%Y-%m-%d %H:%i:%s') AS enterPoolTime,
                pool_reason AS poolReason, remark,
-               DATE_FORMAT(created_at,'%Y-%m-%d %H:%i') AS createTime
+               DATE_FORMAT(created_at,'%Y-%m-%d %H:%i:%s') AS createTime
         FROM crm_lead WHERE in_pool=0 ORDER BY id DESC
         """)
     List<Lead> findAll();
@@ -37,9 +37,9 @@ public interface LeadMapper {
         SELECT id, name, company, contact, source, status, owner_id AS ownerId,
                owner_name AS ownerName,
                (SELECT employee_no FROM sys_employee WHERE id=crm_lead.owner_id) AS ownerEmployeeNo, in_pool AS inPool,
-               DATE_FORMAT(enter_pool_time,'%Y-%m-%d %H:%i') AS enterPoolTime,
+               DATE_FORMAT(enter_pool_time,'%Y-%m-%d %H:%i:%s') AS enterPoolTime,
                pool_reason AS poolReason, remark,
-               DATE_FORMAT(created_at,'%Y-%m-%d %H:%i') AS createTime
+               DATE_FORMAT(created_at,'%Y-%m-%d %H:%i:%s') AS createTime
         FROM crm_lead WHERE in_pool=1 ORDER BY enter_pool_time DESC
         """)
     List<Lead> findPool();
@@ -48,9 +48,9 @@ public interface LeadMapper {
         SELECT id, name, company, contact, source, status, owner_id AS ownerId,
                owner_name AS ownerName,
                (SELECT employee_no FROM sys_employee WHERE id=crm_lead.owner_id) AS ownerEmployeeNo, in_pool AS inPool,
-               DATE_FORMAT(enter_pool_time,'%Y-%m-%d %H:%i') AS enterPoolTime,
+               DATE_FORMAT(enter_pool_time,'%Y-%m-%d %H:%i:%s') AS enterPoolTime,
                pool_reason AS poolReason, remark,
-               DATE_FORMAT(created_at,'%Y-%m-%d %H:%i') AS createTime
+               DATE_FORMAT(created_at,'%Y-%m-%d %H:%i:%s') AS createTime
         FROM crm_lead WHERE id = #{id}
         """)
     Lead findById(Long id);

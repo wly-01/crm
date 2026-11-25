@@ -16,7 +16,7 @@
         <el-table-column prop="company" label="公司" min-width="160" />
         <el-table-column prop="contact" label="联系方式" width="140" />
         <el-table-column column-key="source" prop="source" label="来源" width="110" :filters="sourceFilters" :filter-method="filterSource" />
-        <el-table-column prop="enterPoolTime" label="进入线索池时间" width="170" sortable />
+        <el-table-column prop="enterPoolTime" label="进入线索池时间" width="170" sortable  :formatter="dateTimeCell"/>
         <el-table-column column-key="poolReason" prop="poolReason" label="进入原因" min-width="140" :filters="reasonFilters" :filter-method="filterReason" />
         <el-table-column label="操作" width="120" fixed="right">
           <template #default="{ row }">
@@ -32,6 +32,7 @@
 </template>
 
 <script setup>
+import {dateTimeCell} from '@/utils/date-time'
 import LeadBatchTransfer from '@/components/LeadBatchTransfer.vue'
 const selectedLeads=ref([])
 import { ref, computed, watch, onMounted } from 'vue'

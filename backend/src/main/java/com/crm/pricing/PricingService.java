@@ -16,6 +16,8 @@ import java.util.*;
 @Service @RequiredArgsConstructor
 public class PricingService {
  private final PricingMapper db;
+ private final com.crm.quotation.QuotationMapper quotations;
+ private final CustomerPriceMapper customerPrices;
  private final com.crm.credit.CreditService credit;
  private final com.crm.approval.ApprovalWorkflow approval;
  private final com.crm.approval.WorkflowMapper approvalDb;
@@ -26,6 +28,7 @@ public class PricingService {
  private final OrderMapper products;
  private final BusinessAccess access;
  private final ObjectMapper json;
+ private final com.crm.order.ContractOrderService contractOrders;
  private static final BigDecimal ZERO=new BigDecimal("0.00");
  public boolean isAdmin(){return access.admin();}
  public boolean manage() { return access.admin() || access.roleCodes().stream().anyMatch(r->List.of("ROLE_OPERATOR","ROLE_SALES_MANAGER","ROLE_SALES_DIRECTOR","ROLE_ORDER_SPECIALIST").contains(r)); }
@@ -94,6 +97,7 @@ public class PricingService {
   return result;
  }
  public Quote quote(OrderRequest r) {
+  if(r.quotationId()!=null)return quotationPrice(r);
   requireOrder();var c=customer(r.customerId());var q=new Quote();
   if(r.items()!=null && !r.items().isEmpty()) q.getItems().addAll(lines(r.items()));
   var availableBundles=bundles();var seenBundles=new HashSet<Long>();
@@ -201,32 +205,59 @@ public class PricingService {
   var before=q.getPayableAmount();if(amount.compareTo(q.getOriginalAmount())>0) fail("调整金额不能超过商品原价合计");if(amount.compareTo(before)>0) q.getItems().forEach(i->i.setPayableAmount(i.getOriginalAmount()));allocate(q.getItems(),money(amount));finish(q);q.getDiscounts().add(Map.of("name","人工调整","type","MANUAL","reason",reason,"amount",before.subtract(amount)));
  }
  public List<Map<String,Object>> orders() { return db.orders().stream().filter(o->canRead(o)).map(this::approvalInfo).toList(); }
- private Map<String,Object> approvalInfo(Map<String,Object> o){o.put("credit_risk",credit.orderRisk(o));o.put("price_approval_required", "草稿".equals(o.get("status"))&&approval.required(o));o.put("approvals",approvalDb.forOrder(number(o.get("id"))).stream().filter(approval::readable).map(a->Map.of("id",a.get("id"),"type",a.get("type"),"status",a.get("status"))).toList());return o;}
+ private Map<String,Object> approvalInfo(Map<String,Object> o){if(o.get("request_json")!=null){var request=decode(o.get("request_json"),OrderRequest.class);if(request.quotationId()!=null){o.put("quotation_id",request.quotationId());var source=quotations.get(request.quotationId());if(source!=null)o.put("quotation_no",source.get("quotation_no"));}}contractOrders.mask(o);o.put("credit_risk",credit.orderRisk(o));o.put("price_approval_required", "草稿".equals(o.get("status"))&&approval.required(o));o.put("approvals",approvalDb.forOrder(number(o.get("id"))).stream().filter(approval::readable).map(a->Map.of("id",a.get("id"),"type",a.get("type"),"status",a.get("status"))).toList());return o;}
  private boolean canRead(Map<String,Object> o) { return scope.readOrder(scope.number(o.get("owner_id"))); }
  public Map<String,Object> detail(Long id) {
   var o=db.order(id);if(o==null || !canRead(o)) fail("订单不存在或没有查看权限");
-  approvalInfo(o);o.put("return_price_locked",returns.priceLocks(id)>0);o.putAll(inventory.fulfillment(id));o.put("items",db.items(id));o.put("logs",db.logs(id));o.put("request",decode(o.remove("request_json"),OrderRequest.class));o.put("discounts",decode(o.get("discounts"),Object.class));
+  approvalInfo(o);o.put("return_price_locked",returns.priceLocks(id)>0);o.putAll(inventory.fulfillment(id));o.put("items",db.items(id));o.put("logs",db.logs(id));o.put("contract_events",contractOrders.history(id));o.put("request",decode(o.remove("request_json"),OrderRequest.class));o.put("discounts",decode(o.get("discounts"),Object.class));
   return o;
  }
  @Transactional public Map<String,Object> save(Long id,OrderRequest r) {
+  if(id==null&&r.quotationId()!=null)fail("请通过报价单转为订单，不能直接指定报价来源");
+  return saveInternal(id,r);
+ }
+ @Transactional public Long createFromQuotation(Long qid){
+  var source=quotations.lock(qid);if(source==null||!"客户已接受".equals(source.get("status"))||java.time.LocalDate.parse(source.get("valid_until").toString()).isBefore(java.time.LocalDate.now()))fail("报价未接受或已失效");
+  if(!scope.writeOrder(number(source.get("owner_id"))))fail("没有报价转单权限");
+  var request=approvalEncodeObject(source.get("request_json"));var lines=new ArrayList<Line>();for(var line:json.convertValue(request.get("items"),java.util.List.class)){var item=(Map<?,?>)line;lines.add(new Line(((Number)item.get("productId")).longValue(),((Number)item.get("quantity")).intValue()));}
+  var r=new OrderRequest(number(source.get("customer_id")),lines,List.of(),List.of(),null,"报价单转单",null,java.time.LocalDate.now(),qid);
+  return number(saveInternal(null,r).get("id"));
+ }
+ private Map<String,Object> approvalEncodeObject(Object value){return decode(value,Map.class);}
+ private Quote quotationPrice(OrderRequest r){
+  requireOrder();customer(r.customerId());var source=quotations.get(r.quotationId());if(source==null||!scope.readOrder(number(source.get("owner_id")))||!Objects.equals(number(source.get("customer_id")),r.customerId())||!List.of("客户已接受","已转订单").contains(source.get("status")))fail("报价来源无效或无权限");
+  if(r.manualAmount()!=null||r.bundles()!=null&&!r.bundles().isEmpty()||r.promotionIds()!=null&&!r.promotionIds().isEmpty())fail("报价来源订单不能叠加优惠或直接覆盖报价，请通过正式改价流程处理");
+  var snap=approvalEncodeObject(source.get("price_snapshot"));var q=json.convertValue(snap.get("quote"),Quote.class);
+  var expected=q.getItems().stream().map(i->new Line(i.getProductId(),i.getQuantity())).toList();if(!Objects.equals(expected,r.items()))fail("报价来源订单不能改变商品和数量，请重新报价");
+  for(var item:q.getItems()){var p=quotations.product(item.getProductId());if(p==null||!"在售".equals(p.get("status")))fail("报价商品已下架，不能确认订单");}return q;
+ }
+ private Map<String,Object> saveInternal(Long id,OrderRequest r) {
   requireOrder();Map<String,Object> old=null;
   if(id!=null) { old=db.lockOrder(id);if(old==null || !canRead(old)) fail("订单不存在或无权修改");if(!"草稿".equals(old.get("status"))) fail("仅草稿可以修改商品与优惠；确认订单请使用调整价格");if(!Objects.equals(number(old.get("customer_id")),r.customerId())) fail("已有订单不能更换客户，请另建订单"); }
+  if(old!=null&&!Objects.equals(decode(old.get("request_json"),OrderRequest.class).quotationId(),r.quotationId()))fail("不能更换订单的报价来源");
   if(id!=null)approval.invalidate(id,"草稿商品、优惠或价格重新保存，原价格审批失效");
+  if(r.orderDate()==null){
+   java.time.LocalDate date=old==null?java.time.LocalDate.now():decode(old.get("request_json"),OrderRequest.class).orderDate();
+   if(date==null)date=java.time.LocalDate.parse(old.get("created_at").toString().substring(0,10));
+   r=new OrderRequest(r.customerId(),r.items(),r.bundles(),r.promotionIds(),r.manualAmount(),r.reason(),r.contractId(),date,r.quotationId());
+  }
   var q=quote(r);var c=customer(r.customerId());var data=new HashMap<String,Object>();
-  data.put("id",id);data.put("orderNo","SO"+System.currentTimeMillis()+UUID.randomUUID().toString().substring(0,6));data.put("customerId",r.customerId());data.put("customerName",c.get("name"));data.put("ownerId",access.employeeId());data.put("originalAmount",q.getOriginalAmount());data.put("discountAmount",q.getDiscountAmount());data.put("payableAmount",q.getPayableAmount());data.put("requestJson",encode(r));data.put("discounts",encode(q.getDiscounts()));
+  data.put("id",id);data.put("orderNo","SO"+System.currentTimeMillis()+UUID.randomUUID().toString().substring(0,6));data.put("customerId",r.customerId());data.put("customerName",c.get("name"));data.put("ownerId",r.quotationId()==null?access.employeeId():quotations.get(r.quotationId()).get("owner_id"));data.put("originalAmount",q.getOriginalAmount());data.put("discountAmount",q.getDiscountAmount());data.put("payableAmount",q.getPayableAmount());data.put("requestJson",encode(r));data.put("discounts",encode(q.getDiscounts()));
   if(id==null) {db.insertOrder(data);id=number(data.get("id"));} else {db.updateOrder(data);db.deleteItems(id);}
+  contractOrders.bind(id,r.contractId(),old==null?"创建订单关联合同":"编辑草稿关联合同");
   for(var item:q.getItems()) db.insertItem(id,item);
-  db.log(id,old==null ? null:(BigDecimal)old.get("payable_amount"),q.getPayableAmount(),r.reason()==null || r.reason().isBlank() ? "保存订单计价":r.reason(),access.employeeId(),encode(q));return detail(id);
+  db.log(id,old==null ? null:(BigDecimal)old.get("payable_amount"),q.getPayableAmount(),r.reason()==null || r.reason().isBlank() ? "保存订单计价":r.reason(),access.employeeId(),encode(q));customerPrices.capture(id);return detail(id);
  }
  @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public Map<String,Object> confirm(Long id) {
   requireOrder();var o=db.lockOrder(id);if(o==null || !canRead(o) || !"草稿".equals(o.get("status"))) fail("仅可确认有权限的草稿订单");
+  contractOrders.confirm(id);
   var r=decode(o.get("request_json"),OrderRequest.class);var q=quote(r);var snapshot=decode(db.logs(id).get(0).get("snapshot"),Quote.class);
   if(!decode(encode(q),com.fasterxml.jackson.databind.JsonNode.class).equals(decode(encode(snapshot),com.fasterxml.jackson.databind.JsonNode.class))) fail("商品价格、套餐或优惠已变化，请重新保存订单后确认");
   credit.confirm(o);
-  approval.requirePrice(o);
+  if(r.quotationId()==null)approval.requirePrice(o);
   var counts=new TreeMap<Long,Integer>();q.getItems().forEach(i->counts.merge(i.getProductId(),i.getQuantity(),Integer::sum));
   inventory.reserve(id,counts);
-  db.status(id,"已确认");db.log(id,q.getPayableAmount(),q.getPayableAmount(),"确认订单，占用库存并锁定价格",access.employeeId(),encode(q));return detail(id);
+  db.status(id,"已确认");db.log(id,q.getPayableAmount(),q.getPayableAmount(),"确认订单，占用库存并锁定价格",access.employeeId(),encode(q));customerPrices.capture(id);return detail(id);
  }
  public Quote previewAdjustment(Long id,BigDecimal amount,String reason) {
   requireManage();var order=db.order(id);
@@ -248,7 +279,7 @@ public class PricingService {
  }
  private Quote adjustmentQuote(Map<String,Object> order,BigDecimal amount,String reason) {
   var r=decode(order.get("request_json"),OrderRequest.class);
-  if("草稿".equals(order.get("status"))) return quote(new OrderRequest(r.customerId(),r.items(),r.bundles(),r.promotionIds(),amount,reason));
+  if("草稿".equals(order.get("status"))) return quote(new OrderRequest(r.customerId(),r.items(),r.bundles(),r.promotionIds(),amount,reason,r.contractId(),r.orderDate(),r.quotationId()));
   var q=decode(db.logs(number(order.get("id"))).get(0).get("snapshot"),Quote.class);
   manual(q,amount,reason);return q;
  }
@@ -259,7 +290,7 @@ public class PricingService {
   var o=db.lockOrder(id);if(o==null || !canRead(o) || !List.of("草稿","已确认").contains(o.get("status"))) fail("该订单不能改价");
   if(returns.priceLocks(id)>0) fail("订单已有退货申请或退款记录，不能继续改价");
   var r=decode(o.get("request_json"),OrderRequest.class);
-  if("草稿".equals(o.get("status"))) return save(id,new OrderRequest(r.customerId(),r.items(),r.bundles(),r.promotionIds(),amount,reason));
+  if("草稿".equals(o.get("status"))) return save(id,new OrderRequest(r.customerId(),r.items(),r.bundles(),r.promotionIds(),amount,reason,r.contractId(),r.orderDate(),r.quotationId()));
   credit.checkIncrease(o,amount);
   accounts.checkPrice(id,amount);
   approval.invalidate(id,"其他已生效价格变更替代原申请");
@@ -267,8 +298,8 @@ public class PricingService {
   // 原优惠及每次改价都保留在快照内，调整金额只追加本次差额。
   var q=adjustmentQuote(o,amount,reason);
   var data=new HashMap<String,Object>();data.put("id",id);data.put("originalAmount",q.getOriginalAmount());data.put("discountAmount",q.getDiscountAmount());data.put("payableAmount",q.getPayableAmount());
-  data.put("requestJson",encode(new OrderRequest(r.customerId(),r.items(),r.bundles(),List.of(),amount,reason)));data.put("discounts",encode(q.getDiscounts()));db.updateOrder(data);db.deleteItems(id);for(var item:q.getItems()) db.insertItem(id,item);
-  db.log(id,before,amount,reason,access.employeeId(),encode(q));return detail(id);
+  data.put("requestJson",encode(new OrderRequest(r.customerId(),r.items(),r.bundles(),List.of(),amount,reason,r.contractId(),r.orderDate(),r.quotationId())));data.put("discounts",encode(q.getDiscounts()));db.updateOrder(data);db.deleteItems(id);for(var item:q.getItems()) db.insertItem(id,item);
+  db.log(id,before,amount,reason,access.employeeId(),encode(q));customerPrices.capture(id);return detail(id);
  }
  @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void cancel(Long id) {
   requireOrder();var o=db.lockOrder(id);if(o==null || !canRead(o) || "已取消".equals(o.get("status"))) fail("订单不存在、无权限或已取消");

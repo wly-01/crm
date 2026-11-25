@@ -23,6 +23,7 @@ public class ApprovalEngine {
   String roles=text(e.get("roles"));Long eid=id(e.get("id")),owner=id(order.get("owner_id"));if(roles.contains("ROLE_ADMIN"))return true;
   if(!menu(eid,"order")||!menu(eid,"approval"))return false;
   boolean manages=owner!=null&&scopes.managedEmployees(eid).contains(owner);
+  if(role.equals("OWNER"))return roles.contains("ROLE_ENTERPRISE_OWNER");
   if(role.equals("DIRECTOR"))return roles.contains("ROLE_SALES_DIRECTOR");
   if(roles.contains("ROLE_SALES_MANAGER")&&!roles.contains("ROLE_SALES_DIRECTOR")&&!manages)return false;
   return role.equals("MANAGER")?roles.contains("ROLE_SALES_MANAGER")&&manages:role.equals("FINANCE")&&roles.contains("ROLE_FINANCE");

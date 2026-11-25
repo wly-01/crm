@@ -10,67 +10,44 @@
         <el-timeline-item
           v-for="f in follows"
           :key="f.id"
-          :timestamp="f.time"
+          :timestamp="formatDateTime(f.time)"
           placement="top"
           :type="methodType(f.method).type"
         >
           <div class="follow-card">
             <div class="follow-head">
-              <span class="follow-customer">{{ f.customer }}</span>
+              <span class="follow-customer">{{ f.customer || f.lead }}</span>
               <el-tag :type="methodType(f.method).tag" size="small">{{ f.method }}</el-tag>
-              <span class="follow-owner">{{ f.owner }}</span>
+              <el-tag v-if="f.leadId" size="small" type="info">线索阶段</el-tag><span class="follow-owner">{{ f.owner }}</span>
             </div>
-            <p class="follow-content">{{ f.content }}</p>
+            <p class="follow-content">{{ f.content }}</p><p class="follow-meta">对接人：{{f.contactPerson || '未记录'}} · 跟进结果：{{f.result || '未记录'}}<span v-if="f.nextContactAt"> · 下次跟进：{{formatDateTime(f.nextContactAt)}}</span></p>
           </div>
         </el-timeline-item>
       </el-timeline>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" title="新增跟进" width="520px">
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="90px">
-        <el-form-item label="所属客户">
-          <el-select v-model="form.customerId" filterable placeholder="请选择客户" style="width: 100%">
-            <el-option v-for="c in customerOptions" :key="c.id" :label="c.name" :value="c.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="跟进方式">
-          <el-select v-model="form.method" placeholder="请选择跟进方式" style="width: 100%">
-            <el-option label="电话沟通" value="电话沟通" />
-            <el-option label="上门拜访" value="上门拜访" />
-            <el-option label="线上会议" value="线上会议" />
-            <el-option label="微信沟通" value="微信沟通" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="跟进内容" prop="content">
-          <el-input v-model="form.content" type="textarea" :rows="4" placeholder="请输入跟进内容" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="save">保存</el-button>
-      </template>
-    </el-dialog>
+    <FollowRecordDialog v-model="dialogVisible" :customers="customerOptions" :leads="leadOptions" @saved="load" />
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import {formatDateTime} from '@/utils/date-time'
+import { ref, onMounted } from 'vue'
+import FollowRecordDialog from '@/components/FollowRecordDialog.vue'
+import request from '@/utils/request'
+import {getUser} from '@/utils/auth'
+
 import { Search, Plus } from '@element-plus/icons-vue'
-import { listFollows, createFollow } from '@/api/business'
+import { listFollows } from '@/api/business'
 import { listCustomers } from '@/api/business'
 
+const leadOptions=ref([])
 const keyword = ref('')
 const follows = ref([])
 const customerOptions = ref([])
 const loading = ref(false)
 
 const dialogVisible = ref(false)
-const saving = ref(false)
-const formRef = ref(null)
-const form = reactive({ customerId: null, method: '电话沟通', content: '' })
-const rules = { content: [{ required: true, message: '请输入跟进内容', trigger: 'blur' }] }
-
 const load = async () => {
   loading.value = true
   try {
@@ -86,29 +63,12 @@ const loadCustomers = async () => {
   customerOptions.value = res.data || []
 }
 
-const save = () => {
-  formRef.value.validate(async (valid) => {
-    if (!valid) return
-    saving.value = true
-    try {
-      await createFollow({ customerId: form.customerId, method: form.method, content: form.content })
-      ElMessage.success('跟进已记录')
-      dialogVisible.value = false
-      form.content = ''
-      form.customerId = null
-      load()
-    } finally {
-      saving.value = false
-    }
-  })
-}
-
 const methodType = (m) => {
   const map = { 电话沟通: { type: 'primary', tag: 'primary' }, 上门拜访: { type: 'success', tag: 'success' }, 线上会议: { type: 'warning', tag: 'warning' }, 微信沟通: { type: 'info', tag: 'info' } }
   return map[m] || { type: 'info', tag: 'info' }
 }
 
-onMounted(() => { load(); loadCustomers() })
+onMounted(async () => { load(); loadCustomers();if(getUser()?.permissions?.includes('clue')){try{leadOptions.value=((await request.get('/leads')).data||[]).filter(l=>l.status!=='已转化'&&!l.inPool)}catch{}} })
 </script>
 
 <style scoped>

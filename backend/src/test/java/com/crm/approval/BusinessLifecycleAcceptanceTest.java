@@ -47,6 +47,8 @@ class BusinessLifecycleAcceptanceTest {
   return json.readTree(result.getResponse().getContentAsString()).get("data");
  }
  void reject(Long person,String path,Object payload)throws Exception{mvc.perform(post(path).header("Authorization",token(person)).contentType("application/json").content(json.writeValueAsString(payload))).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().is4xxClientError());}
+ // Automatic assignment may select an existing employee rather than the newly created fixture.
+ Long assignedDirector(Long aid){Long person=((Number)stages.steps(aid).get(1).get("approver_id")).longValue();assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM sys_employee_role er JOIN sys_role r ON r.id=er.role_id WHERE er.employee_id=? AND r.code='ROLE_SALES_DIRECTOR'",Integer.class,person));return person;}
  void approve(Long person,Long aid,int step)throws Exception{send(person,"/api/approvals/"+aid+"/approve",new ApprovalService.Decision(true,"核对单据及实际业务后同意",step));}
  Long approvalId(String type,Long reference){return db.queryForObject("SELECT id FROM crm_approval WHERE business_type=? AND reference_id=? ORDER BY id DESC LIMIT 1",Long.class,type,reference);}
  @Test void completeOrderAcrossRolesThroughHttpAndReconcileMoneyAndStock()throws Exception{
@@ -68,19 +70,19 @@ class BusinessLifecycleAcceptanceTest {
   send(sales,"/api/sales-orders/"+order+"/confirm",Map.of());
   Long price=send(sales,"/api/approvals/price",new ApprovalService.PriceRequest(order,bd("90"),"长期合作协商价格",manager)).get("id").asLong();
   reject(sales,"/api/approvals/"+price+"/approve",new ApprovalService.Decision(true,"不能自审",1));
-  approve(manager,price,1);assertEquals(bd("100.00"),db.queryForObject("SELECT payable_amount FROM crm_sales_order WHERE id=?",BigDecimal.class,order));approve(director,price,2);
+  approve(manager,price,1);assertEquals(bd("100.00"),db.queryForObject("SELECT payable_amount FROM crm_sales_order WHERE id=?",BigDecimal.class,order));approve(assignedDirector(price),price,2);
   var shipment=new InventoryService.Shipment(key(),"顺丰",key(),"分批交付",List.of(new InventoryService.Line(product,4)));
   reject(director,"/api/sales-orders/"+order+"/shipments",shipment);send(warehouse,"/api/sales-orders/"+order+"/shipments",shipment);
   var receipt=new AccountService.Receipt(key(),bd("90"),LocalDate.now(),"银行转账",key(),"核实银行到账",null);
   reject(sales,"/api/sales-orders/"+order+"/account/receipts",receipt);send(finance,"/api/sales-orders/"+order+"/account/receipts",receipt);
   send(sales,"/api/sales-orders/"+order+"/returns",new ReturnService.Application(key(),"客户调整采购数量",List.of(new ReturnService.Line(product,2)),bd("18")));
   Long rid=db.queryForObject("SELECT id FROM crm_order_return WHERE order_id=?",Long.class,order),ret=approvalId("RETURN",rid);
-  approve(manager,ret,1);assertEquals("待审核",db.queryForObject("SELECT status FROM crm_order_return WHERE id=?",String.class,rid));approve(director,ret,2);
-  var inspection=new ReturnService.Inspection("验收合格，实际退回两件",List.of(new ReturnService.InspectionLine(product,2)));
+  approve(manager,ret,1);assertEquals("待审核",db.queryForObject("SELECT status FROM crm_order_return WHERE id=?",String.class,rid));approve(assignedDirector(ret),ret,2);
+  var inspection=new ReturnService.Inspection("验收合格，实际退回两件",List.of(new ReturnService.InspectionLine(product,2,2)),inspectionVersion(rid));
   reject(sales,"/api/sales-orders/"+order+"/returns/"+rid+"/inspect",inspection);send(warehouse,"/api/sales-orders/"+order+"/returns/"+rid+"/inspect",inspection);
   Long refund=approvalId("REFUND",rid),assignedFinance=((Number)stages.steps(refund).get(0).get("approver_id")).longValue();
   var settlement=new ReturnService.Refund("银行转账",key(),"按银行退款凭证登记",bd("18"));
-  reject(finance,"/api/sales-orders/"+order+"/returns/"+rid+"/refund",settlement);approve(assignedFinance,refund,1);approve(director,refund,2);
+  reject(finance,"/api/sales-orders/"+order+"/returns/"+rid+"/refund",settlement);approve(assignedFinance,refund,1);approve(assignedDirector(refund),refund,2);
   reject(director,"/api/sales-orders/"+order+"/returns/"+rid+"/refund",settlement);send(finance,"/api/sales-orders/"+order+"/returns/"+rid+"/refund",settlement);
   login(finance);var balance=accounts.account(order);assertEquals(bd("72.00"),balance.get("net_amount"));assertEquals(bd("90.00"),balance.get("received_amount"));assertEquals(bd("18.00"),balance.get("refunded_amount"));assertEquals(bd("0.00"),balance.get("outstanding_amount"));
   assertEquals(98,db.queryForObject("SELECT stock FROM crm_product WHERE id=?",Integer.class,product));assertEquals(6,db.queryForObject("SELECT reserved_stock FROM crm_product WHERE id=?",Integer.class,product));
@@ -100,4 +102,5 @@ class BusinessLifecycleAcceptanceTest {
   mvc.perform(get("/api/sales-orders/"+order).header("Authorization",saved)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isUnauthorized());
   assertEquals("草稿",db.queryForObject("SELECT status FROM crm_sales_order WHERE id=?",String.class,order));
  }
+ int inspectionVersion(Long rid){return db.queryForObject("SELECT inspection_revision FROM crm_order_return WHERE id=?",Integer.class,rid);}
 }

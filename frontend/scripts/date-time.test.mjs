@@ -1,0 +1,10 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {formatDateTime,formatDate,dateTimeCell,dateCell} from '../src/utils/date-time.js'
+test('business wall time keeps its date and strips subsecond precision',()=>{assert.equal(formatDateTime('2026-11-24T18:12:34.987654321'),'2026-11-24 18:12:34');assert.equal(formatDateTime('2026-11-24 18:12:34'),'2026-11-24 18:12:34')})
+test('UTC and explicit offsets convert to Beijing including day rollover',()=>{assert.equal(formatDateTime('2026-11-24T18:12:34Z'),'2026-11-25 02:12:34');assert.equal(formatDateTime('2026-11-24T18:12:34+08:00'),'2026-11-24 18:12:34');assert.equal(formatDateTime('2026-11-24T18:12:34-0500'),'2026-11-25 07:12:34')})
+test('date-only values remain dates and do not invent a business time',()=>{assert.equal(formatDateTime('2026-11-24'),'2026-11-24');assert.equal(formatDate('2026-11-24T18:12:34Z'),'2026-11-25')})
+test('empty and malformed values use a safe placeholder',()=>{for(const value of [null,undefined,'','  ','null','undefined','Invalid Date','not-a-date',{},NaN,Infinity,new Date('invalid')])assert.equal(formatDateTime(value),'—');assert.equal(formatDate(null),'—');assert.equal(formatDateTime(null,'不限'),'不限')})
+test('invalid calendar dates and clocks are rejected',()=>{for(const value of ['2026-02-29','2026-04-31','2026-00-12','2026-13-01','2026-11-00','2026-11-24T24:00:00','2026-11-24T10:60:00','2026-11-24T10:00:60','2026-11-24T10:00:00+99:00'])assert.equal(formatDateTime(value),'—');assert.equal(formatDate('2024-02-29'),'2024-02-29')})
+test('minute precision is normalized without browser-dependent parsing',()=>assert.equal(formatDateTime('2026-11-24 18:12'),'2026-11-24 18:12:00'))
+test('Date objects, epoch zero, and table formatters are supported',()=>{assert.equal(formatDateTime(new Date('2026-11-24T10:12:34Z')),'2026-11-24 18:12:34');assert.equal(formatDateTime(0),'1970-01-01 08:00:00');assert.equal(dateTimeCell({}, {},'2026-11-24T10:12:34'),'2026-11-24 10:12:34');assert.equal(dateCell({}, {},null),'—')})

@@ -18,7 +18,7 @@ public class InventoryService {
  public record Line(Long productId,Integer quantity) {}
  public record Shipment(String requestKey,String carrier,String trackingNo,String remark,List<Line> items) {}
  public record Change(String action,Integer quantity,String reason,Integer safetyStock) {}
- public boolean canShip(){return access.admin() || access.roleCodes().contains("ROLE_ORDER_SPECIALIST") || access.roleCodes().contains("ROLE_PRODUCT_ADMIN");}
+ public boolean canShip(){return access.admin() || access.warehouse() || access.roleCodes().contains("ROLE_ORDER_SPECIALIST") || access.roleCodes().contains("ROLE_PRODUCT_ADMIN");}
  public boolean canStock(){return access.admin() || access.roleCodes().contains("ROLE_PRODUCT_ADMIN");}
  private void require(boolean allowed){if(!allowed)throw new BusinessException("没有该操作的权限");}
  private static void check(boolean valid,String message){if(!valid)throw new BusinessException(message);}

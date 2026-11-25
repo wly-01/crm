@@ -11,7 +11,7 @@ class LeadAccessTest {
     LeadMapper mapper=mock(LeadMapper.class);
     BusinessAccess access=mock(BusinessAccess.class);
     AuthMapper employees=mock(AuthMapper.class);
-    LeadService service=new LeadService(mapper,mock(DataScope.class),access,employees,mock(CustomerService.class));
+    LeadService service=new LeadService(mapper,mock(com.crm.customer.FollowMapper.class),mock(DataScope.class),access,employees,mock(CustomerService.class));
     @Test void convertedLeadCannotBePooledOrReassigned() {
         var lead=new Lead();lead.setId(9L);lead.setStatus("已转化");lead.setInPool(0);lead.setOwnerId(10L);
         when(mapper.findById(9L)).thenReturn(lead);
