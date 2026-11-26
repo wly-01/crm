@@ -21,6 +21,8 @@ public class CustomerController {
         return ApiResponse.ok(service.list(keyword, level));
     }
 
+    @GetMapping("/industries") public ApiResponse<List<String>> industries(){return ApiResponse.ok(service.industries());}
+
     @GetMapping("/pool")
     public ApiResponse<List<Customer>> pool(@RequestParam(required = false) String keyword) {
         return ApiResponse.ok(service.pool(keyword));

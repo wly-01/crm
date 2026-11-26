@@ -46,7 +46,7 @@
           <el-input v-model="form.name" placeholder="请输入酒店 / 民宿名称" />
         </el-form-item>
         <el-form-item label="行业">
-          <el-select v-model="form.industry" placeholder="请选择行业" filterable allow-create style="width: 100%">
+          <el-select v-model="form.industry" placeholder="请选择行业" filterable allow-create default-first-option style="width: 100%">
             <el-option v-for="i in industries" :key="i" :label="i" :value="i" />
           </el-select>
         </el-form-item>
@@ -111,7 +111,7 @@ watch([keyword,level,industry,ownerFilter],()=>{page.value=1})
 function resetFilters(){keyword.value='';level.value='';industry.value='';ownerFilter.value='';page.value=1}
 
 // 酒店/民宿行业分类
-const industries = ['民宿运营', '民宿', '精品民宿', '民宿管理公司']
+const industries = ref(['民宿运营', '民宿', '精品民宿', '民宿管理公司'])
 
 const dialogVisible = ref(false)
 const saving = ref(false)
@@ -122,7 +122,8 @@ const rules = { name: [{ required: true, message: '请输入客户名称', trigg
 const load = async () => {
   loading.value = true
   try {
-    const res = await listCustomers({})
+    const [res, industryRes] = await Promise.all([listCustomers({}),request.get('/customers/industries')])
+    industries.value=industryRes.data||[]
     const data = res.data || []
     customers.value = data
     page.value=Math.min(page.value,Math.max(1,Math.ceil(total.value/10)))

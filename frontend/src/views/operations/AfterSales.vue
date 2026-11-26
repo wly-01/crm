@@ -16,7 +16,7 @@
 <script setup>
 import ReturnDifference from '@/components/ReturnDifference.vue'
 import {formatDateTime,dateTimeCell} from '@/utils/date-time'
-import {ref,reactive,computed,onMounted} from 'vue'
+import {ref,reactive,computed,onMounted,watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {ElMessage} from 'element-plus'
 import request from '@/utils/request'
@@ -38,7 +38,9 @@ async function assign(){if(!assignee.value||!note.value.trim()){ElMessage.warnin
 function returnRequest(){return {requestKey:returnKey.value,reason:returnReason.value,items:returnLines.value.filter(l=>l.count>0).map(l=>({productId:l.product_id,quantity:l.count})),expectedAmount:preview.value?.amount}}
 async function quote(){const r=returnRequest();if(!r.reason.trim()||!r.items.length){ElMessage.warning('请选择退货商品并填写原因');return}busy.value=true;try{preview.value=(await request.post(`/after-sales/${detail.value.id}/return-preview`,r)).data}catch{preview.value=null}finally{busy.value=false}}
 async function applyReturn(){if(!preview.value)return;busy.value=true;try{await request.post(`/after-sales/${detail.value.id}/returns`,returnRequest());ElMessage.success('退货申请已提交审批');await open(detail.value.id);await load()}catch{}finally{busy.value=false}}
-onMounted(async()=>{await load();if(route.query.ticketId)await open(route.query.ticketId)})
+async function openLinkedTicket(){const id=String(route.query.ticketId||'');if(/^[1-9][0-9]*$/.test(id)){visible.value=false;detail.value=null;await open(id)}}
+watch(()=>route.query.ticketId,openLinkedTicket)
+onMounted(async()=>{await load();await openLinkedTicket()})
 </script>
 <style scoped>.operations{background:white;padding:24px;border-radius:12px;min-width:0}.heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.heading p{color:#718096}h1{margin:0}.filters{display:flex;gap:12px;margin:20px 0;flex-wrap:wrap}.filters>.el-input{flex:1;min-width:220px;max-width:500px}.filters>.el-select{width:190px} :deep(.el-alert){margin:16px 0}</style>
 

@@ -14,6 +14,9 @@ import java.util.List;
 @RequiredArgsConstructor
 public class CustomerService {
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private final org.springframework.jdbc.core.JdbcTemplate industryDb;
+    public List<String> industries(){return industryDb.queryForList("SELECT name FROM crm_customer_industry ORDER BY created_at,name",String.class);}
+    private void rememberIndustry(Customer c){if(c.getIndustry()!=null)industryDb.update("INSERT IGNORE INTO crm_customer_industry(name) VALUES(?)",c.getIndustry());}
     private final CustomerMapper mapper;
     private final com.crm.auth.DataScope scope;
     private final com.crm.auth.DataScopeMapper scopeDb;
@@ -49,6 +52,7 @@ public class CustomerService {
         fill(c, request);
         c.setInPool(0);
         mapper.insert(c);
+        rememberIndustry(c);
         return detail(c.getId());
     }
 
@@ -59,6 +63,7 @@ public class CustomerService {
         scope.requireCustomer(id,true);
         fill(c, request);
         mapper.update(c);
+        rememberIndustry(c);
         return detail(id);
     }
 
@@ -102,7 +107,9 @@ public class CustomerService {
 
     private void fill(Customer c, CustomerRequest request) {
         c.setName(request.name());
-        c.setIndustry(emptyToNull(request.industry()));
+        String industry=request.industry()==null?null:request.industry().trim();
+        if(industry!=null&&industry.length()>100)throw new BusinessException("行业名称最多100字");
+        c.setIndustry(emptyToNull(industry));
         c.setLevel(emptyToNull(request.level()));
         c.setContact(emptyToNull(request.contact()));
         c.setPhone(emptyToNull(request.phone()));

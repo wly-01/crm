@@ -27,6 +27,8 @@ public class QuotationService {
  private void event(Map<String,Object> q,String action,String why){db.event(id(q.get("id")),rev(q),action,why,access.employeeId(),engine.encode(q));}
  public record Line(Long productId,Integer quantity,BigDecimal unitPrice){}
  public record Request(Long customerId,String name,LocalDate quotationDate,LocalDate validUntil,List<Line> items,String reason,String remark,int expectedRevision){}
+ /** Shared calculation/validation, without creating a formal quotation. */
+ @Transactional public Map<String,Object> preview(Request r){return build(r);}
  private Map<String,Object> build(Request r){
   check(pricing.canOrder(),"没有报价操作权限");scope.requireCustomer(r.customerId(),true);
   check(r.name()!=null&&!r.name().isBlank()&&r.name().length()<=200,"请填写200字以内报价名称");var date=r.quotationDate()==null?LocalDate.now():r.quotationDate();check(!date.isAfter(LocalDate.now())&&r.validUntil()!=null&&!r.validUntil().isBefore(LocalDate.now())&&!r.validUntil().isBefore(date),"报价有效期不得早于今天或报价日期");

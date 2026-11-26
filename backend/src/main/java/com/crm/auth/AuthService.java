@@ -17,7 +17,7 @@ public class AuthService {
     // 所有一级功能模块权限 key（与前端路由 meta.permission 对应）
     private static final List<String> ALL_PERMISSIONS = List.of(
             "dashboard", "todo", "clue", "customer", 
-            "product", "order", "approval", "data", "target", "setting"
+            "product", "order", "approval", "data", "target", "setting", "assistant"
     );
 
     public Map<String, Object> login(LoginRequest request) {

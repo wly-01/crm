@@ -1,11 +1,16 @@
 server:
   port: 8080
 crm:
+  agent:
+    url: ${CRM_AGENT_URL:http://127.0.0.1:8091}
+    key: ${CRM_AGENT_KEY:}
   jwt:
     secret: ${CRM_JWT_SECRET:}
   demo-data:
     enabled: false
 spring:
+  config:
+    import: optional:file:./backend/assistant-local.properties,optional:file:./assistant-local.properties
   servlet:
     multipart:
       max-file-size: 10MB

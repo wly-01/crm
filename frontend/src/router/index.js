@@ -22,6 +22,7 @@ const routes = [
     component: () => import('@/layout/index.vue'),
     redirect: () => landingPage(),
     children: [
+      {path:'assistant',name:'Assistant',component:()=>import('@/views/assistant/index.vue'),meta:{title:'AI助手',icon:'ChatDotRound',permission:'assistant'}},
       { path:'fulfillment',name:'Fulfillment',component:()=>import('@/views/operations/Fulfillment.vue'),meta:{title:'仓储发货',icon:'Box',permission:'fulfillment'} },
       { path:'aftersales',name:'AfterSales',component:()=>import('@/views/operations/AfterSales.vue'),meta:{title:'售后工单',icon:'Service',permission:'aftersales'} },
       { path:'menu/:id',name:'MenuDescription',component:()=>import('@/views/menu/index.vue'),meta:{title:'功能说明',hidden:true} },

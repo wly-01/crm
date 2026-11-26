@@ -87,3 +87,21 @@ replay_pid*
 **/application-*.local.yml
 **/application-*.local.yaml
 **/application-*.local.properties
+
+# 独立产品 MCP 服务编译产物
+/product-mcp/dist/
+
+# Java 后端与本地 Agent 的连接密钥，由 crm-agent/sync_config.py 生成
+**/assistant-local.properties
+
+/customer-mcp/dist/
+
+/quotation-mcp/dist/
+
+# 新增独立 MCP 的编译产物
+/order-mcp/dist/
+/after-sales-mcp/dist/
+/account-mcp/dist/
+
+# Agent 本机进程记录
+/crm-agent/.runtime.json

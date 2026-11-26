@@ -37,6 +37,7 @@ public class BusinessAccess {
         if (LoginContext.get().isHandoverOnly()) return
             method.equals("GET") && List.of("/api/auth/info","/api/leads","/api/leads/handover-targets").contains(path)
             || method.equals("POST") && List.of("/api/auth/logout","/api/leads/handover").contains(path);
+        if(path.startsWith("/api/assistant/")) return admin() || mapper.findPermissionCodesByEmployeeId(employeeId()).contains("assistant");
         if(path.startsWith("/api/fulfillment")) return admin() || enterpriseOwner() && method.equals("GET") || warehouse() || roleCodes().stream().anyMatch(r->List.of("ROLE_PRODUCT_ADMIN","ROLE_ORDER_SPECIALIST").contains(r));
         if(path.startsWith("/api/after-sales")) return admin() || afterSales() || enterpriseOwner() && method.equals("GET");
         // Dedicated operational roles use narrow endpoints, not sales/finance mutation APIs.

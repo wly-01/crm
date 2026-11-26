@@ -1,0 +1,9 @@
+package com.crm.assistant;
+import com.crm.auth.*;import com.crm.pricing.PricingService;import lombok.RequiredArgsConstructor;import org.springframework.jdbc.core.JdbcTemplate;import org.springframework.stereotype.Component;import java.util.*;
+@Component @RequiredArgsConstructor
+public class AssistantToolPolicy {
+ private final BusinessAccess access;private final DataScope scope;private final PricingService pricing;private final JdbcTemplate db;
+ public List<String> allowed(Long customerId){var tools=new ArrayList<String>();tools.add("get_system_time");if(access.allowed("/api/products","GET"))tools.addAll(List.of("list_products","get_product","list_product_categories","list_product_units","get_product_inventory"));if(access.allowed("/api/fulfillment","GET"))tools.addAll(List.of("list_fulfillment_orders","list_return_inspections","get_fulfillment_order"));if(access.allowed("/api/after-sales","GET"))tools.addAll(List.of("list_my_tickets","get_my_ticket"));if(customerId==null)return tools;
+ if(!access.allowed("/api/customers","GET"))return tools;scope.requireCustomer(customerId,false);tools.addAll(List.of("get_linked_customer","list_customer_follows"));boolean order=access.allowed("/api/sales-orders","GET");if(order)tools.addAll(List.of("list_customer_prices","list_customer_orders","get_customer_order_fulfillment","list_order_returns","list_customer_accounts","get_order_account"));if(access.allowed("/api/after-sales","GET"))tools.addAll(List.of("list_customer_tickets","get_customer_ticket"));if(access.allowed("/api/quotations","GET"))tools.addAll(List.of("list_customer_quotations","get_customer_quotation","list_quotation_proposals"));Long owner=db.queryForObject("SELECT owner_id FROM crm_customer WHERE id=?",Long.class,customerId);if(access.allowed("/api/quotations","POST")&&pricing.canOrder()&&scope.writeCustomer(owner))tools.add("prepare_quotation_proposal");return tools;
+ }
+}
